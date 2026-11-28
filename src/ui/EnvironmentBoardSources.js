@@ -1,7 +1,7 @@
-import { boardDiscoveryEnabled } from './BoardViewport.js?v=0.5.38';
-import { inAnalysisRange } from './AnalysisRange.js?v=0.5.38';
-import { boardPoint } from './BoardOrder.js?v=0.5.38';
-import { sortBoards, boardOrderMode } from './BoardOrder.js?v=0.5.38';
+import { boardDiscoveryEnabled } from './BoardViewport.js?v=0.5.39';
+import { inAnalysisRange } from './AnalysisRange.js?v=0.5.39';
+import { boardPoint } from './BoardOrder.js?v=0.5.39';
+import { sortBoards, boardOrderMode } from './BoardOrder.js?v=0.5.39';
 
 // Every source supplies its currently enabled, filtered boards. New sources
 // join the same deck by registering this interface, without another navigator.
