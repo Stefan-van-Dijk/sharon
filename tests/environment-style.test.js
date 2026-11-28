@@ -249,16 +249,19 @@ test('shared glass header owns the map controls above full-bleed content', async
     readFile(new URL('../src/ui/EnvironmentMapLibre.js', import.meta.url), 'utf8')
   ]);
   const headerRule = css.match(/\.app-stage\[data-view="detail"\] \.app-header\{([^}]+)\}/)?.[1] ?? '';
-  const backdropRule = css.match(/\.app-stage\[data-view="detail"\] \.app-header-backdrop\{([^}]+)\}/)?.[1] ?? '';
+  const backdropRule = css.match(/\.app-stage\[data-view="detail"\] \.app-view::after\{([^}]+)\}/)?.[1] ?? '';
   assert.match(headerRule, /background:transparent/);
   assert.match(headerRule, /backdrop-filter:none/);
   assert.match(backdropRule, /backdrop-filter:blur\(3px\)/);
   assert.match(backdropRule, /pointer-events:none/);
   const zIndex = rule => Number(rule.match(/z-index:(\d+)/)?.[1]);
-  assert.ok(zIndex(backdropRule) > 1 && zIndex(backdropRule) < zIndex(headerRule));
-  assert.match(shell, /<div class="app-header-backdrop" aria-hidden="true"><\/div>\s*<header class="app-header"/);
-  assert.match(css, /\.app-stage\.is-environment\[data-view="detail"\] \.app-header-backdrop\{display:none\}/);
-  assert.match(css, /\.app-view::after\{content:"";position:absolute\}/);
+  const contentRule = css.match(/\.app-stage\[data-view="detail"\] \.app-view\{([^}]+)\}/)?.[1] ?? '';
+  assert.ok(zIndex(contentRule) < zIndex(headerRule));
+  assert.match(contentRule, /transform:none/);
+  assert.match(backdropRule, /position:fixed/);
+  assert.match(headerRule, /transform:translateZ\(0\)/);
+  assert.doesNotMatch(shell, /app-header-backdrop/);
+  assert.match(css, /\.is-environment\[data-view="detail"\] \.app-view::after\{position:absolute\}/);
   assert.match(css, /\.environment-map-top-actions button\{[^}]*backdrop-filter:none/);
   assert.match(css, /\.is-map-clean \.app-view::after,/);
   assert.ok(css.includes('.app-header-actions .environment-map-top-actions{'));
