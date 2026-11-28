@@ -27,7 +27,8 @@ test('Mixed notes deck swipes in filtered order, freezes navigation fullscreen, 
  const sent=[];frame.contentWindow.postMessage=(message,origin)=>sent.push({message,origin});
  dom.window.dispatchEvent(new dom.window.MessageEvent('message',{origin:'https://stefan-van-dijk.github.io',source:frame.contentWindow,data:{type:'shop:return-ready'}}));
  assert(document.querySelector('.shop-controls-ready'));
- swipe(dom.window,document.querySelector('.sh-app-return-swipe'),90);await settle();
+ assert.equal(document.querySelector('.sh-app-return-swipe'),null);
+ document.querySelector('[data-notes-fullscreen]').click();await settle();
  assert.equal(document.querySelector('iframe'),frame);assert(document.querySelector('.is-fullscreen'));
  assert.deepEqual(sent,[{message:{type:'shop:prepare-return'},origin:'https://stefan-van-dijk.github.io'}]);
  assert.equal(document.querySelector('.sh-notes-app-source').hidden,true);

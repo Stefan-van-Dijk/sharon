@@ -1,4 +1,4 @@
-import {bindNotesBoard} from './ShopPairing.js?v=0.5.35';
+import {bindNotesBoard} from './ShopPairing.js?v=0.5.36';
 
 export function openAccountBoard(document, service, {mode:initial='login', name='', onLogin=()=>{}}={}) {
  const previous = document.activeElement;
