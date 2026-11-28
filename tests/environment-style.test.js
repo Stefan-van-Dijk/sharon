@@ -248,9 +248,15 @@ test('shared glass header owns the map controls above full-bleed content', async
     readFile(new URL('../src/ui/Shell.js', import.meta.url), 'utf8'),
     readFile(new URL('../src/ui/EnvironmentMapLibre.js', import.meta.url), 'utf8')
   ]);
-  assert.match(css, /\.app-stage\[data-view="detail"\] \.app-header\{[\s\S]*?z-index:40;/);
-  assert.match(css, /\.app-stage\[data-view="detail"\] \.app-header::before\{[\s\S]*?backdrop-filter:blur\(12px\)/);
-  assert.match(css, /\.app-stage\[data-view="detail"\] \.app-header::before\{[\s\S]*?pointer-events:none;/);
+  const headerRule = css.match(/\.app-stage\[data-view="detail"\] \.app-header\{([^}]+)\}/)?.[1] ?? '';
+  const backdropRule = css.match(/\.app-stage\[data-view="detail"\] \.app-header-backdrop\{([^}]+)\}/)?.[1] ?? '';
+  assert.match(headerRule, /background:transparent/);
+  assert.match(headerRule, /backdrop-filter:none/);
+  assert.match(backdropRule, /backdrop-filter:blur\(3px\)/);
+  assert.match(backdropRule, /pointer-events:none/);
+  const zIndex = rule => Number(rule.match(/z-index:(\d+)/)?.[1]);
+  assert.ok(zIndex(backdropRule) > 1 && zIndex(backdropRule) < zIndex(headerRule));
+  assert.match(shell, /<div class="app-header-backdrop" aria-hidden="true"><\/div>\s*<header class="app-header"/);
   assert.ok(css.includes('.app-header-actions .environment-map-top-actions{'));
   assert.ok(css.includes('.app-stage.is-environment .environment-canvas{z-index:0}'));
   assert.ok(css.includes('.app-stage.is-environment .environment-controls{z-index:20;pointer-events:none}'));
