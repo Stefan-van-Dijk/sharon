@@ -1,5 +1,5 @@
-import {AccountService} from '../connection/AccountService.js?v=0.5.39';
-import { objectReference, referenceKey, temporalExtent } from '../time/TimeRegister.js?v=0.5.39';
+import {AccountService} from '../connection/AccountService.js?v=0.5.40';
+import { objectReference, referenceKey, temporalExtent } from '../time/TimeRegister.js?v=0.5.40';
 
 export const EVENT_LINE_URL = 'https://sharon.life/eventline/';
 const { origin, pathname } = new URL(EVENT_LINE_URL);

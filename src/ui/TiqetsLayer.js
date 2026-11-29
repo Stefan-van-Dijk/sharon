@@ -1,7 +1,7 @@
-import { inBoardViewport, boardViewportLocked, onBoardViewportLock } from './BoardViewport.js?v=0.5.39';
-import { inAnalysisRange, ANALYSIS_RANGE_EVENT } from './AnalysisRange.js?v=0.5.39';
-import { sortBoards } from './BoardOrder.js?v=0.5.39';
-import { fetchTiqetsPlaces } from './TiqetsSource.js?v=0.5.39';
+import { inBoardViewport, boardViewportLocked, onBoardViewportLock } from './BoardViewport.js?v=0.5.40';
+import { inAnalysisRange, ANALYSIS_RANGE_EVENT } from './AnalysisRange.js?v=0.5.40';
+import { sortBoards } from './BoardOrder.js?v=0.5.40';
+import { fetchTiqetsPlaces } from './TiqetsSource.js?v=0.5.40';
 
 const EMPTY = {type:'FeatureCollection',features:[]};
 export function mountTiqetsLayer(map, {onOpen, onState = () => {}, fetchPlaces = fetchTiqetsPlaces} = {}) {
