@@ -456,7 +456,7 @@ test('Paris shop markers appear from regional discovery when Sharon storage is u
 });
 
 for (const standalone of [false, true]) {
-  test(`module header accounts for iOS system blur only with standalone=${standalone}`, async ({page}) => {
+  test(`module header aligns to the safe area with standalone=${standalone}`, async ({page}) => {
     await page.addInitScript(value => {
       Object.defineProperty(navigator, 'standalone', {value, configurable:true});
     }, standalone);
@@ -474,7 +474,7 @@ for (const standalone of [false, true]) {
     }, version);
 
     const header = page.locator('[data-app-header]');
-    const headerHeight = standalone ? 125 : 101;
+    const headerHeight = 101;
     await page.locator('.module-list [data-module="environment"]').tap();
     await expect(header).toHaveCSS('height', `${headerHeight}px`);
     const map = page.locator('.environment-view');
@@ -482,7 +482,9 @@ for (const standalone of [false, true]) {
     expect((await map.boundingBox()).y).toBeCloseTo((await header.boundingBox()).y);
     const controls = header.locator('[data-header-actions] button');
     await expect(controls).toHaveCount(2);
-    expect((await controls.first().boundingBox()).y).toBeGreaterThanOrEqual(standalone ? 76 : 52);
+    const controlsTop = (await controls.first().boundingBox()).y;
+    expect(controlsTop).toBeGreaterThanOrEqual(52);
+    expect(controlsTop).toBeLessThan(57);
     await header.locator('[data-brand-control]').tap();
 
     await page.locator('[data-home-manage]').tap();

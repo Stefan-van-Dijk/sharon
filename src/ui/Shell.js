@@ -110,7 +110,6 @@ export function createShell(root, {
   `;
 
   const stage = root.querySelector('[data-app-stage]');
-  stage.classList.toggle('is-ios-standalone', navigator.standalone === true);
   const frame = root.querySelector('[data-app-frame]');
   const header = root.querySelector('[data-app-header]');
   const brandButton = root.querySelector('[data-brand-control]');

@@ -539,13 +539,9 @@
     .app-stage[data-view="detail"]{
       --sharon-header-height:54px;
       --sharon-header-safe-top:env(safe-area-inset-top, 0px);
-      --sharon-header-top:calc(var(--sharon-header-safe-top) + var(--sharon-ios-status-blur-gap, 0px));
+      --sharon-header-top:var(--sharon-header-safe-top);
       width:100%;height:100dvh;min-height:100dvh;padding:0!important;
       touch-action:pan-y;overscroll-behavior-x:none;
-    }
-    /* The iOS Home Screen status bar can blur beyond the reported safe area. */
-    .app-stage.is-ios-standalone[data-view="detail"]{
-      --sharon-ios-status-blur-gap:24px;
     }
     .app-stage[data-view="detail"] .app-frame{
       width:100%;max-width:none;height:100dvh!important;min-height:100dvh!important;
