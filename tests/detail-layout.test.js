@@ -13,7 +13,8 @@ test('every detail view is edge-to-edge with safe content gutters and unified fi
   assert.match(css, /\.app-stage\[data-view="detail"\] \.app-view>\.module-view\{[\s\S]*?padding:calc\(env\(safe-area-inset-top\) \+ 54px\)/);
   assert.match(css, /max\(22px,env\(safe-area-inset-right\)\)/);
   assert.match(css, /max\(22px,env\(safe-area-inset-left\)\)/);
-  assert.match(css, /\.app-stage\[data-view="detail"\] \.app-header\{[\s\S]*?height:calc\(env\(safe-area-inset-top\) \+ var\(--sharon-header-height\)\)/);
+  assert.match(css, /--sharon-header-safe-top:env\(safe-area-inset-top,\s*0px\)/);
+  assert.match(css, /\.app-stage\[data-view="detail"\] \.app-header\{[\s\S]*?height:calc\(var\(--sharon-header-safe-top\) \+ var\(--sharon-header-height\)\)/);
   assert.match(css, /\.app-stage\.is-environment \.app-view\{\s*padding:0;overflow:hidden;transform:none;/);
   assert.ok(css.includes('.app-header.is-detail .location-pulse{display:none;'));
   assert.match(css, /body\.sharon-shell-active\.sharon-detail-active\{\s*height:100dvh;overflow:hidden;/);
