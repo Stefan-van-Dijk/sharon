@@ -455,6 +455,44 @@ test('Paris shop markers appear from regional discovery when Sharon storage is u
  await page.evaluate(()=>window.parisLayer.destroy());expect(errors).toEqual([]);
 });
 
+for (const standalone of [false, true]) {
+  test(`module header accounts for iOS system blur only with standalone=${standalone}`, async ({page}) => {
+    await page.addInitScript(value => {
+      Object.defineProperty(navigator, 'standalone', {value, configurable:true});
+    }, standalone);
+    await page.route('**/*', route => new URL(route.request().url()).origin === base ? route.continue() : route.abort());
+    await page.goto(base + '/fixture.html');
+    await page.addStyleTag({content:appStyles});
+    await page.evaluate(async version => {
+      const {createApp} = await import('/src/app.js?v=' + version);
+      const {createShell} = await import('/src/ui/Shell.js?v=' + version);
+      document.body.innerHTML = '<div id="app"></div>';
+      const app = await createApp();
+      const root = document.querySelector('#app');
+      createShell(root, app.services);
+      root.querySelector('[data-app-stage]').style.setProperty('--sharon-header-safe-top', '47px');
+    }, version);
+
+    const header = page.locator('[data-app-header]');
+    const headerHeight = standalone ? 125 : 101;
+    await page.locator('.module-list [data-module="environment"]').tap();
+    await expect(header).toHaveCSS('height', `${headerHeight}px`);
+    const map = page.locator('.environment-view');
+    await expect.poll(() => map.evaluate(el => getComputedStyle(el, '::after').height)).toBe(`${headerHeight + 24}px`);
+    expect((await map.boundingBox()).y).toBeCloseTo((await header.boundingBox()).y);
+    const controls = header.locator('[data-header-actions] button');
+    await expect(controls).toHaveCount(2);
+    expect((await controls.first().boundingBox()).y).toBeGreaterThanOrEqual(standalone ? 76 : 52);
+    await header.locator('[data-brand-control]').tap();
+
+    await page.locator('[data-home-manage]').tap();
+    await expect(header).toHaveCSS('height', `${headerHeight}px`);
+    const account = page.locator('.sh-account-hero');
+    await expect(account).toBeVisible();
+    expect((await account.boundingBox()).y).toBeGreaterThanOrEqual(headerHeight);
+  });
+}
+
 test('Home offers bare board and management icons, configurable modules and the invitation threshold',async({page})=>{
  await page.route('**/*',route=>new URL(route.request().url()).origin===base?route.continue():route.abort());
  await page.goto(base+'/fixture.html');await page.addStyleTag({content:appStyles});

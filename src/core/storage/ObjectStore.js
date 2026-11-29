@@ -1,4 +1,4 @@
-import {agendaLinksKey,objectRelationChanges} from './ObjectRelations.js?v=0.5.42';
+import {agendaLinksKey,objectRelationChanges} from './ObjectRelations.js?v=0.5.43';
 
 const DB_NAME = 'sharon';
 const DB_VERSION = 1;

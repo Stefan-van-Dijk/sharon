@@ -10,11 +10,12 @@ test('every detail view is edge-to-edge with safe content gutters and unified fi
   assert.match(css, /\.app-stage\[data-view="detail"\]\{[\s\S]*?width:100%;height:100dvh;min-height:100dvh;padding:0!important/);
   assert.match(css, /\.app-stage\[data-view="detail"\] \.app-frame\{[\s\S]*?height:100dvh!important;/);
   assert.match(css, /\.app-stage\[data-view="detail"\] \.app-view\{[\s\S]*?overflow-y:auto;/);
-  assert.match(css, /\.app-stage\[data-view="detail"\] \.app-view>\.module-view\{[\s\S]*?padding:calc\(env\(safe-area-inset-top\) \+ 54px\)/);
+  assert.match(css, /\.app-stage\[data-view="detail"\] \.app-view>\.module-view\{[\s\S]*?padding:calc\(var\(--sharon-header-top\) \+ var\(--sharon-header-height\)\)/);
   assert.match(css, /max\(22px,env\(safe-area-inset-right\)\)/);
   assert.match(css, /max\(22px,env\(safe-area-inset-left\)\)/);
   assert.match(css, /--sharon-header-safe-top:env\(safe-area-inset-top,\s*0px\)/);
-  assert.match(css, /\.app-stage\[data-view="detail"\] \.app-header\{[\s\S]*?height:calc\(var\(--sharon-header-safe-top\) \+ var\(--sharon-header-height\)\)/);
+  assert.match(css, /--sharon-header-top:calc\(var\(--sharon-header-safe-top\) \+ var\(--sharon-ios-status-blur-gap, 0px\)\)/);
+  assert.match(css, /\.app-stage\[data-view="detail"\] \.app-header\{[\s\S]*?height:calc\(var\(--sharon-header-top\) \+ var\(--sharon-header-height\)\)/);
   assert.match(css, /\.app-stage\.is-environment \.app-view\{\s*padding:0;overflow:hidden;transform:none;/);
   assert.ok(css.includes('.app-header.is-detail .location-pulse{display:none;'));
   assert.match(css, /body\.sharon-shell-active\.sharon-detail-active\{\s*height:100dvh;overflow:hidden;/);

@@ -1,4 +1,4 @@
-import {IdentifierService} from '../ids/IdentifierService.js?v=0.5.42';
+import {IdentifierService} from '../ids/IdentifierService.js?v=0.5.43';
 const identities=new Map();
 function identity(ref){
  if(identities.has(ref))return identities.get(ref);

@@ -11,8 +11,8 @@
   <title>Sharon</title>
   <link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin>
   <link rel="preconnect" href="https://unpkg.com" crossorigin>
-  <link rel="manifest" href="./manifest.webmanifest?v=0.5.42">
-  <link rel="apple-touch-icon" sizes="180x180" href="./assets/sharon-icon-180.png?v=0.5.42">
+  <link rel="manifest" href="./manifest.webmanifest?v=0.5.43">
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/sharon-icon-180.png?v=0.5.43">
   <style>
     :root{color-scheme:light;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",sans-serif;background:#fff;color:#111}
     *{box-sizing:border-box}
@@ -265,7 +265,7 @@
     .environment-maplibre .sharon-gps-dot{width:13px;height:13px;background:#111;border:3px solid #fff;box-shadow:0 0 0 2px #111;border-radius:50%}
     .environment-maplibre .maplibregl-ctrl-bottom-right{right:max(10px,env(safe-area-inset-right));bottom:calc(max(18px,env(safe-area-inset-bottom)) + 88px)}
     .environment-maplibre .maplibregl-ctrl-attrib{font-size:9px;color:#777}
-    .environment-maplibre .environment-map-error:not([hidden]){position:absolute;top:max(120px,calc(env(safe-area-inset-top) + 105px));left:50%;z-index:10;transform:translateX(-50%);max-width:86vw;background:rgba(255,255,255,.94);border:1px solid #dedee2;border-radius:12px;padding:9px 12px;font-size:11px;color:#555}
+    .environment-maplibre .environment-map-error:not([hidden]){position:absolute;top:max(120px,calc(var(--sharon-header-top,env(safe-area-inset-top)) + 105px));left:50%;z-index:10;transform:translateX(-50%);max-width:86vw;background:rgba(255,255,255,.94);border:1px solid #dedee2;border-radius:12px;padding:9px 12px;font-size:11px;color:#555}
     .environment-view{width:100%;height:100%;flex:1;min-height:0;position:relative;display:flex;background:#fff}
     .environment-canvas{position:absolute;inset:0;overflow:hidden;background:#fff;touch-action:none;overscroll-behavior:none;cursor:grab}
     .environment-maplibre .environment-canvas{touch-action:auto}
@@ -307,7 +307,7 @@
     .environment-readout{position:absolute;left:max(14px,env(safe-area-inset-left));right:max(14px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));z-index:5;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px;padding:11px 13px;border:1px solid rgba(0,0,0,.05);border-radius:14px;background:rgba(255,255,255,.88);backdrop-filter:blur(12px);box-shadow:0 3px 16px rgba(0,0,0,.035)}
     .environment-source{position:absolute;right:max(17px,env(safe-area-inset-right));bottom:calc(max(18px,env(safe-area-inset-bottom)) + 68px);z-index:5;color:#b1b1b6;font-size:8px}
     .environment-source a{color:inherit;text-decoration:none}
-    .environment-pinch-hint{position:absolute;left:50%;top:max(112px,calc(env(safe-area-inset-top) + 98px));z-index:5;transform:translateX(-50%);padding:5px 8px;border-radius:10px;background:rgba(255,255,255,.68);color:#a3a3a8;font-size:9px;white-space:nowrap;opacity:1;transition:opacity .35s ease}
+    .environment-pinch-hint{position:absolute;left:50%;top:max(112px,calc(var(--sharon-header-top,env(safe-area-inset-top)) + 98px));z-index:5;transform:translateX(-50%);padding:5px 8px;border-radius:10px;background:rgba(255,255,255,.68);color:#a3a3a8;font-size:9px;white-space:nowrap;opacity:1;transition:opacity .35s ease}
     .environment-pinch-hint.is-hidden{opacity:0;pointer-events:none}
     .environment-empty{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:7px;padding:28px;text-align:center}
     .environment-empty strong{font-size:14px;font-weight:520}
@@ -539,8 +539,13 @@
     .app-stage[data-view="detail"]{
       --sharon-header-height:54px;
       --sharon-header-safe-top:env(safe-area-inset-top, 0px);
+      --sharon-header-top:calc(var(--sharon-header-safe-top) + var(--sharon-ios-status-blur-gap, 0px));
       width:100%;height:100dvh;min-height:100dvh;padding:0!important;
       touch-action:pan-y;overscroll-behavior-x:none;
+    }
+    /* The iOS Home Screen status bar can blur beyond the reported safe area. */
+    .app-stage.is-ios-standalone[data-view="detail"]{
+      --sharon-ios-status-blur-gap:24px;
     }
     .app-stage[data-view="detail"] .app-frame{
       width:100%;max-width:none;height:100dvh!important;min-height:100dvh!important;
@@ -553,8 +558,8 @@
     }
     .app-stage[data-view="detail"] .app-header{
       position:fixed;left:0;right:0;top:0;z-index:40;
-      height:calc(var(--sharon-header-safe-top) + var(--sharon-header-height));
-      min-height:0;padding:calc(var(--sharon-header-safe-top) + 5px)
+      height:calc(var(--sharon-header-top) + var(--sharon-header-height));
+      min-height:0;padding:calc(var(--sharon-header-top) + 5px)
         max(22px,env(safe-area-inset-right)) 0
         max(22px,env(safe-area-inset-left));
       display:flex;align-items:center;gap:9px;
@@ -564,7 +569,7 @@
     /* Keep the fixed blur inside the content stack, below the header controls. */
     .app-stage[data-view="detail"] .app-view::after{
       content:"";position:fixed;inset:0 0 auto;z-index:39;pointer-events:none;
-      height:calc(var(--sharon-header-safe-top) + var(--sharon-header-height));
+      height:calc(var(--sharon-header-top) + var(--sharon-header-height));
       background:rgba(255,255,255,.62);
       -webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);
       -webkit-mask-image:linear-gradient(#000 70%,transparent);
@@ -574,7 +579,7 @@
     /* Filter only the map. The controls live in the separate header above the map outlet. */
     .app-stage.is-environment[data-view="detail"] .environment-view::after{
       content:"";position:absolute;inset:0 0 auto;z-index:1;pointer-events:none;
-      height:calc(var(--sharon-header-safe-top) + var(--sharon-header-height) + 24px);
+      height:calc(var(--sharon-header-top) + var(--sharon-header-height) + 24px);
       background:linear-gradient(to bottom,rgba(248,252,255,.68),rgba(248,252,255,.34));
       -webkit-backdrop-filter:blur(16px) saturate(145%);
       backdrop-filter:blur(16px) saturate(145%);
@@ -590,7 +595,7 @@
     }
     .app-stage[data-view="detail"] .app-view>.module-view{
       width:100%;max-width:560px;margin:0 auto;
-      padding:calc(env(safe-area-inset-top) + 54px)
+      padding:calc(var(--sharon-header-top) + var(--sharon-header-height))
         max(22px,env(safe-area-inset-right))
         max(24px,env(safe-area-inset-bottom))
         max(22px,env(safe-area-inset-left));
@@ -3450,8 +3455,8 @@
 .sh-notes-archive-slot button{width:100%;min-height:56px;text-align:left;border:0;border-bottom:1px solid #0002;background:transparent;color:inherit;font:inherit;padding:14px 16px;cursor:pointer}
 @media(prefers-reduced-motion:reduce){.sh-notes-archive-slot{transition:none}}
 
-.app-stage[data-module="apps"] .app-view>.sh-apps-view{padding-top:calc(env(safe-area-inset-top) + var(--sharon-header-height,54px) + 16px)}
-.app-stage[data-module="apps"] .app-view{scroll-padding-top:calc(env(safe-area-inset-top) + var(--sharon-header-height,54px) + 8px)}
+.app-stage[data-module="apps"] .app-view>.sh-apps-view{padding-top:calc(var(--sharon-header-top) + var(--sharon-header-height) + 16px)}
+.app-stage[data-module="apps"] .app-view{scroll-padding-top:calc(var(--sharon-header-top) + var(--sharon-header-height) + 8px)}
 
 .sh-archive-recovery{margin-top:16px;border-top:1px solid #0002}
 .sh-archive-recovery summary{padding:16px 0;min-height:52px;cursor:pointer;font:inherit}
@@ -3495,16 +3500,16 @@
           role="img"
           aria-label="Share on"
         >
-          <g class="vector-part vector-shar"><use href="./assets/sharon-wordmark.svg?v=0.5.42#shar"></use></g>
-          <g class="vector-part vector-e"><use href="./assets/sharon-wordmark.svg?v=0.5.42#e"></use></g>
-          <g class="vector-part vector-logo"><g class="logo-layer logo-layer--outer-arcs"><image href="./assets/sharon-logo-outer-arcs.svg?v=0.5.42" x="126.02" y="37.57" width="35.26" height="35.26"></image></g><g class="logo-layer logo-layer--inner-ring"><image href="./assets/sharon-logo-inner-ring.svg?v=0.5.42" x="126.02" y="37.57" width="35.26" height="35.26"></image></g><g class="logo-layer logo-layer--diagonal-beam"><image href="./assets/sharon-logo-diagonal-beam.svg?v=0.5.42" x="126.02" y="37.57" width="35.26" height="35.26"></image></g><g class="logo-layer logo-layer--center-crescent"><image href="./assets/sharon-logo-center-crescent.svg?v=0.5.42" x="126.02" y="37.57" width="35.26" height="35.26"></image></g></g>
-          <g class="vector-part vector-o"><use href="./assets/sharon-wordmark.svg?v=0.5.42#o"></use></g>
-          <g class="vector-part vector-n"><use href="./assets/sharon-wordmark.svg?v=0.5.42#n"></use></g>
+          <g class="vector-part vector-shar"><use href="./assets/sharon-wordmark.svg?v=0.5.43#shar"></use></g>
+          <g class="vector-part vector-e"><use href="./assets/sharon-wordmark.svg?v=0.5.43#e"></use></g>
+          <g class="vector-part vector-logo"><g class="logo-layer logo-layer--outer-arcs"><image href="./assets/sharon-logo-outer-arcs.svg?v=0.5.43" x="126.02" y="37.57" width="35.26" height="35.26"></image></g><g class="logo-layer logo-layer--inner-ring"><image href="./assets/sharon-logo-inner-ring.svg?v=0.5.43" x="126.02" y="37.57" width="35.26" height="35.26"></image></g><g class="logo-layer logo-layer--diagonal-beam"><image href="./assets/sharon-logo-diagonal-beam.svg?v=0.5.43" x="126.02" y="37.57" width="35.26" height="35.26"></image></g><g class="logo-layer logo-layer--center-crescent"><image href="./assets/sharon-logo-center-crescent.svg?v=0.5.43" x="126.02" y="37.57" width="35.26" height="35.26"></image></g></g>
+          <g class="vector-part vector-o"><use href="./assets/sharon-wordmark.svg?v=0.5.43#o"></use></g>
+          <g class="vector-part vector-n"><use href="./assets/sharon-wordmark.svg?v=0.5.43#n"></use></g>
         </svg>
         <div class="intro-copy" data-intro-copy aria-live="polite"></div>
       </div>
     </section>
   </div>
-  <script type="module" src="./src/main.js?v=0.5.42"></script>
+  <script type="module" src="./src/main.js?v=0.5.43"></script>
 </body>
 </html>
