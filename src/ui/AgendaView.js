@@ -1,7 +1,7 @@
-import { eventLineConnected, EventLineSource, eventLineLink } from '../core/events/EventLineSource.js?v=0.5.43';
-import { IdentifierService } from '../core/ids/IdentifierService.js?v=0.5.43';
-import { availablePeople } from './PersonLinks.js?v=0.5.43';
-import { TimeRegister, referenceKey } from '../core/time/TimeRegister.js?v=0.5.43';
+import { eventLineConnected, EventLineSource, eventLineLink } from '../core/events/EventLineSource.js?v=0.5.44';
+import { IdentifierService } from '../core/ids/IdentifierService.js?v=0.5.44';
+import { availablePeople } from './PersonLinks.js?v=0.5.44';
+import { TimeRegister, referenceKey } from '../core/time/TimeRegister.js?v=0.5.44';
 
 function localTargets(records) {
   const targets = new Map();

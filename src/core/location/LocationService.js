@@ -1,4 +1,4 @@
-import { locationPolicy } from './LocationPolicy.js?v=0.5.43';
+import { locationPolicy } from './LocationPolicy.js?v=0.5.44';
 
 export class LocationService {
   #events;

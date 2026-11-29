@@ -1,35 +1,35 @@
-import { lockBoardViewport, inBoardViewport } from './BoardViewport.js?v=0.5.43';
-import { mountSourceSheetHandle } from './SourceSheetHandle.js?v=0.5.43';
-import { createEnvironmentBoardSources } from './EnvironmentBoardSources.js?v=0.5.43';
-import { boardOrderMode, BOARD_ORDER_EVENT, markBoardOpened } from './BoardOrder.js?v=0.5.43';
-import { mountBoardOrderControls, closeBoardOrder } from './BoardOrderControls.js?v=0.5.43';
-import { mountMapDisplayControls, applyMapDisplay } from './MapDisplayControls.js?v=0.5.43';
-import { createBoardMapAlignment } from './BoardMapAlignment.js?v=0.5.43';
-import { placeHidden, mountPlacePulse } from './PlaceFeedback.js?v=0.5.43';
-import { mountChainLayer } from './ChainLayer.js?v=0.5.43';
-import { mountChainFilters } from './ChainFilters.js?v=0.5.43';
-import { categoryIconSvg } from '../core/chains/ChainCategories.js?v=0.5.43';
-import { mountTiqetsLayer } from './TiqetsLayer.js?v=0.5.43';
-import { tiqetsStatus, tiqetsBoard } from './TiqetsSource.js?v=0.5.43';
-import { openLocationDeck } from './LocationDeck.js?v=0.5.43';
-import { openBoardViewer } from './BoardViewer.js?v=0.5.43';
-import { mountWikipediaLayer } from './WikipediaLayer.js?v=0.5.43';
-import { MAPLIBRE_JS, ensureRendererStyle, configureRenderer, createSharonMap } from './SharonMapRuntime.js?v=0.5.43';
+import { lockBoardViewport, inBoardViewport } from './BoardViewport.js?v=0.5.44';
+import { mountSourceSheetHandle } from './SourceSheetHandle.js?v=0.5.44';
+import { createEnvironmentBoardSources } from './EnvironmentBoardSources.js?v=0.5.44';
+import { boardOrderMode, BOARD_ORDER_EVENT, markBoardOpened } from './BoardOrder.js?v=0.5.44';
+import { mountBoardOrderControls, closeBoardOrder } from './BoardOrderControls.js?v=0.5.44';
+import { mountMapDisplayControls, applyMapDisplay } from './MapDisplayControls.js?v=0.5.44';
+import { createBoardMapAlignment } from './BoardMapAlignment.js?v=0.5.44';
+import { placeHidden, mountPlacePulse } from './PlaceFeedback.js?v=0.5.44';
+import { mountChainLayer } from './ChainLayer.js?v=0.5.44';
+import { mountChainFilters } from './ChainFilters.js?v=0.5.44';
+import { categoryIconSvg } from '../core/chains/ChainCategories.js?v=0.5.44';
+import { mountTiqetsLayer } from './TiqetsLayer.js?v=0.5.44';
+import { tiqetsStatus, tiqetsBoard } from './TiqetsSource.js?v=0.5.44';
+import { openLocationDeck } from './LocationDeck.js?v=0.5.44';
+import { openBoardViewer } from './BoardViewer.js?v=0.5.44';
+import { mountWikipediaLayer } from './WikipediaLayer.js?v=0.5.44';
+import { MAPLIBRE_JS, ensureRendererStyle, configureRenderer, createSharonMap } from './SharonMapRuntime.js?v=0.5.44';
 import {
   environmentIdForPoint,
   environmentPointId
-} from '../core/location/EnvironmentIdentifier.js?v=0.5.43';
-import { environmentGeoJSON, environmentShapeLabels } from './EnvironmentData.js?v=0.5.43';
-import { bindEnvironmentPositionButton } from './EnvironmentPosition.js?v=0.5.43';
-import { bindEnvironmentButton } from './EnvironmentGestures.js?v=0.5.43';
-import { createEnvironmentCameraControls } from './EnvironmentCamera.js?v=0.5.43';
-import { createEnvironmentVisibilityControl } from './EnvironmentVisibility.js?v=0.5.43';
-import { environmentStyle } from './EnvironmentStyle.js?v=0.5.43';
-import { bindEnvironmentAppearance } from './EnvironmentAppearance.js?v=0.5.43';
-import { createEnvironmentAppearanceEditor } from './EnvironmentAppearanceEditor.js?v=0.5.43';
+} from '../core/location/EnvironmentIdentifier.js?v=0.5.44';
+import { environmentGeoJSON, environmentShapeLabels } from './EnvironmentData.js?v=0.5.44';
+import { bindEnvironmentPositionButton } from './EnvironmentPosition.js?v=0.5.44';
+import { bindEnvironmentButton } from './EnvironmentGestures.js?v=0.5.44';
+import { createEnvironmentCameraControls } from './EnvironmentCamera.js?v=0.5.44';
+import { createEnvironmentVisibilityControl } from './EnvironmentVisibility.js?v=0.5.44';
+import { environmentStyle } from './EnvironmentStyle.js?v=0.5.44';
+import { bindEnvironmentAppearance } from './EnvironmentAppearance.js?v=0.5.44';
+import { createEnvironmentAppearanceEditor } from './EnvironmentAppearanceEditor.js?v=0.5.44';
 import { environmentScaleForSpan, nextEnvironmentScale, environmentSpanForZoom,
   environmentZoomForSpan, configureEnvironmentGestures
-} from './EnvironmentScale.js?v=0.5.43';
+} from './EnvironmentScale.js?v=0.5.44';
 
 // Both map modules reuse SharonMapRuntime for renderer, CSS, and worker.
 const CAMERA_KEY = 'environment-camera:v1';

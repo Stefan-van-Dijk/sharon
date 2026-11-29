@@ -1,8 +1,8 @@
-import {IdentifierService} from '../core/ids/IdentifierService.js?v=0.5.43';
-import {SHOPLIST_URL,ShopListService} from '../core/shoplist/ShopListService.js?v=0.5.43';
-import {mountShopApp} from './ShopApp.js?v=0.5.43';
-import {renderObjectStrip} from './ObjectStrip.js?v=0.5.43';
-import {bindSwipeRows} from './SwipeRows.js?v=0.5.43';
+import {IdentifierService} from '../core/ids/IdentifierService.js?v=0.5.44';
+import {SHOPLIST_URL,ShopListService} from '../core/shoplist/ShopListService.js?v=0.5.44';
+import {mountShopApp} from './ShopApp.js?v=0.5.44';
+import {renderObjectStrip} from './ObjectStrip.js?v=0.5.44';
+import {bindSwipeRows} from './SwipeRows.js?v=0.5.44';
 
 export function openShopCatalog({store,api=new ShopListService(store),categoryId=null,collectionId=null}={}){
  const doc=globalThis.document,previous=doc.activeElement,dialog=doc.createElement('dialog');
