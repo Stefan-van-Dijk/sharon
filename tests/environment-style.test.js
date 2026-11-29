@@ -261,9 +261,10 @@ test('shared glass header owns the map controls above full-bleed content', async
   assert.match(backdropRule, /position:fixed/);
   assert.match(headerRule, /transform:translateZ\(0\)/);
   assert.doesNotMatch(shell, /app-header-backdrop/);
-  assert.match(css, /\.is-environment\[data-view="detail"\] \.app-view::after\{\s*position:absolute;height:var\(--sharon-header-safe-top\)/);
+  assert.match(css, /\.is-environment\[data-view="detail"\] \.app-view::after\{display:none\}/);
+  assert.match(css, /\.environment-view::after\{[^}]*backdrop-filter:blur\(16px\)/);
   assert.match(css, /\.environment-map-top-actions button\{[^}]*backdrop-filter:none/);
-  assert.match(css, /\.is-map-clean \.app-view::after,/);
+  assert.match(css, /\.is-map-clean \.environment-view::after,/);
   assert.ok(css.includes('.app-header-actions .environment-map-top-actions{'));
   assert.ok(css.includes('.app-stage.is-environment .environment-canvas{z-index:0}'));
   assert.ok(css.includes('.app-stage.is-environment .environment-controls{z-index:20;pointer-events:none}'));

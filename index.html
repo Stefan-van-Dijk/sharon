@@ -11,8 +11,8 @@
   <title>Sharon</title>
   <link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin>
   <link rel="preconnect" href="https://unpkg.com" crossorigin>
-  <link rel="manifest" href="./manifest.webmanifest?v=0.5.41">
-  <link rel="apple-touch-icon" sizes="180x180" href="./assets/sharon-icon-180.png?v=0.5.41">
+  <link rel="manifest" href="./manifest.webmanifest?v=0.5.42">
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/sharon-icon-180.png?v=0.5.42">
   <style>
     :root{color-scheme:light;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",sans-serif;background:#fff;color:#111}
     *{box-sizing:border-box}
@@ -570,21 +570,19 @@
       -webkit-mask-image:linear-gradient(#000 70%,transparent);
       mask-image:linear-gradient(#000 70%,transparent);
     }
-    /* The status-bar blur and the map controls occupy separate bands. */
-    .app-stage.is-environment[data-view="detail"] .app-view::after{
-      position:absolute;height:var(--sharon-header-safe-top);
-      background:transparent;
-      -webkit-mask-image:linear-gradient(#000 72%,transparent);
-      mask-image:linear-gradient(#000 72%,transparent);
-    }
-    /* A continuous tint keeps map lines quiet behind the title and fades past the buttons. */
-    .app-stage.is-environment[data-view="detail"] .app-view::before{
-      content:"";position:absolute;inset:0 0 auto;z-index:40;pointer-events:none;
+    .app-stage.is-environment[data-view="detail"] .app-view::after{display:none}
+    /* Filter only the map. The controls live in the separate header above the map outlet. */
+    .app-stage.is-environment[data-view="detail"] .environment-view::after{
+      content:"";position:absolute;inset:0 0 auto;z-index:1;pointer-events:none;
       height:calc(var(--sharon-header-safe-top) + var(--sharon-header-height) + 24px);
-      background:linear-gradient(to bottom,
-        rgba(255,255,255,.85),
-        rgba(255,255,255,.96) calc(var(--sharon-header-safe-top) + 26px),
-        transparent);
+      background:linear-gradient(to bottom,rgba(248,252,255,.68),rgba(248,252,255,.34));
+      -webkit-backdrop-filter:blur(16px) saturate(145%);
+      backdrop-filter:blur(16px) saturate(145%);
+      -webkit-mask-image:linear-gradient(#000 64%,transparent);
+      mask-image:linear-gradient(#000 64%,transparent);
+    }
+    .app-stage.is-environment[data-view="detail"] .app-header{
+      position:absolute;transform:none;
     }
     .app-stage[data-view="detail"] .app-header .persistent-brand-button,
     .app-stage[data-view="detail"] .app-header-actions{
@@ -604,8 +602,8 @@
     }
     .app-header-actions .environment-map-top-actions button{
       position:static;z-index:auto;min-height:44px;height:44px;pointer-events:auto;
-      color:#35353a;background:rgba(255,255,255,.9);
-      border:1px solid rgba(0,0,0,.07);box-shadow:0 2px 12px rgba(0,0,0,.045);
+      color:#35353a;background:rgba(249,252,255,.72);
+      border:1px solid rgba(255,255,255,.68);box-shadow:inset 0 1px 0 #ffffff80,0 2px 9px #14283d20;
       -webkit-backdrop-filter:none;backdrop-filter:none;
     }
     .app-header-actions .environment-map-top-actions .environment-refresh{
@@ -1225,8 +1223,7 @@
     }
     /* Clean map is explicitly activated by the user. Attribution starts
        visible and can always be restored via the persistent eye control. */
-    .app-stage.is-environment.is-map-clean .app-view::before,
-    .app-stage.is-environment.is-map-clean .app-view::after,
+    .app-stage.is-environment.is-map-clean .environment-view::after,
     .app-stage.is-environment.is-map-clean .app-header{
       visibility:hidden;pointer-events:none;
     }
@@ -3498,16 +3495,16 @@
           role="img"
           aria-label="Share on"
         >
-          <g class="vector-part vector-shar"><use href="./assets/sharon-wordmark.svg?v=0.5.41#shar"></use></g>
-          <g class="vector-part vector-e"><use href="./assets/sharon-wordmark.svg?v=0.5.41#e"></use></g>
-          <g class="vector-part vector-logo"><g class="logo-layer logo-layer--outer-arcs"><image href="./assets/sharon-logo-outer-arcs.svg?v=0.5.41" x="126.02" y="37.57" width="35.26" height="35.26"></image></g><g class="logo-layer logo-layer--inner-ring"><image href="./assets/sharon-logo-inner-ring.svg?v=0.5.41" x="126.02" y="37.57" width="35.26" height="35.26"></image></g><g class="logo-layer logo-layer--diagonal-beam"><image href="./assets/sharon-logo-diagonal-beam.svg?v=0.5.41" x="126.02" y="37.57" width="35.26" height="35.26"></image></g><g class="logo-layer logo-layer--center-crescent"><image href="./assets/sharon-logo-center-crescent.svg?v=0.5.41" x="126.02" y="37.57" width="35.26" height="35.26"></image></g></g>
-          <g class="vector-part vector-o"><use href="./assets/sharon-wordmark.svg?v=0.5.41#o"></use></g>
-          <g class="vector-part vector-n"><use href="./assets/sharon-wordmark.svg?v=0.5.41#n"></use></g>
+          <g class="vector-part vector-shar"><use href="./assets/sharon-wordmark.svg?v=0.5.42#shar"></use></g>
+          <g class="vector-part vector-e"><use href="./assets/sharon-wordmark.svg?v=0.5.42#e"></use></g>
+          <g class="vector-part vector-logo"><g class="logo-layer logo-layer--outer-arcs"><image href="./assets/sharon-logo-outer-arcs.svg?v=0.5.42" x="126.02" y="37.57" width="35.26" height="35.26"></image></g><g class="logo-layer logo-layer--inner-ring"><image href="./assets/sharon-logo-inner-ring.svg?v=0.5.42" x="126.02" y="37.57" width="35.26" height="35.26"></image></g><g class="logo-layer logo-layer--diagonal-beam"><image href="./assets/sharon-logo-diagonal-beam.svg?v=0.5.42" x="126.02" y="37.57" width="35.26" height="35.26"></image></g><g class="logo-layer logo-layer--center-crescent"><image href="./assets/sharon-logo-center-crescent.svg?v=0.5.42" x="126.02" y="37.57" width="35.26" height="35.26"></image></g></g>
+          <g class="vector-part vector-o"><use href="./assets/sharon-wordmark.svg?v=0.5.42#o"></use></g>
+          <g class="vector-part vector-n"><use href="./assets/sharon-wordmark.svg?v=0.5.42#n"></use></g>
         </svg>
         <div class="intro-copy" data-intro-copy aria-live="polite"></div>
       </div>
     </section>
   </div>
-  <script type="module" src="./src/main.js?v=0.5.41"></script>
+  <script type="module" src="./src/main.js?v=0.5.42"></script>
 </body>
 </html>

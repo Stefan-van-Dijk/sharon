@@ -1,6 +1,6 @@
-import { parseCardPayload, sharedLocation } from './CardPayload.js?v=0.5.41';
-import { IdentifierService } from '../core/ids/IdentifierService.js?v=0.5.41';
-import { resolveLocation } from '../core/location/LocationHierarchy.js?v=0.5.41';
+import { parseCardPayload, sharedLocation } from './CardPayload.js?v=0.5.42';
+import { IdentifierService } from '../core/ids/IdentifierService.js?v=0.5.42';
+import { resolveLocation } from '../core/location/LocationHierarchy.js?v=0.5.42';
 const saves = new WeakMap();
 export function saveReceivedCard(store,message) {
   const previous=saves.get(store)||Promise.resolve();
