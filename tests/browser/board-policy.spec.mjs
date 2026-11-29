@@ -478,7 +478,7 @@ for (const standalone of [false, true]) {
     await page.locator('.module-list [data-module="environment"]').tap();
     await expect(header).toHaveCSS('height', `${headerHeight}px`);
     const map = page.locator('.environment-view');
-    await expect.poll(() => map.evaluate(el => getComputedStyle(el, '::after').height)).toBe(`${headerHeight + 24}px`);
+    await expect.poll(() => map.evaluate(el => getComputedStyle(el, '::after').content)).toBe('none');
     expect((await map.boundingBox()).y).toBeCloseTo((await header.boundingBox()).y);
     const controls = header.locator('[data-header-actions] button');
     await expect(controls).toHaveCount(2);

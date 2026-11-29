@@ -241,7 +241,7 @@ test('provider attribution stays expanded, linked and centered without a separat
 
 });
 
-test('shared glass header owns the map controls above full-bleed content', async () => {
+test('shared header without blur owns the map controls above full-bleed content', async () => {
   const { readFile } = await import('node:fs/promises');
   const [css, shell, map] = await Promise.all([
     readFile(new URL('../index.html', import.meta.url), 'utf8'),
@@ -249,22 +249,16 @@ test('shared glass header owns the map controls above full-bleed content', async
     readFile(new URL('../src/ui/EnvironmentMapLibre.js', import.meta.url), 'utf8')
   ]);
   const headerRule = css.match(/\.app-stage\[data-view="detail"\] \.app-header\{([^}]+)\}/)?.[1] ?? '';
-  const backdropRule = css.match(/\.app-stage\[data-view="detail"\] \.app-view::after\{([^}]+)\}/)?.[1] ?? '';
   assert.match(headerRule, /background:transparent/);
   assert.match(headerRule, /backdrop-filter:none/);
-  assert.match(backdropRule, /backdrop-filter:blur\(3px\)/);
-  assert.match(backdropRule, /pointer-events:none/);
   const zIndex = rule => Number(rule.match(/z-index:(\d+)/)?.[1]);
   const contentRule = css.match(/\.app-stage\[data-view="detail"\] \.app-view\{([^}]+)\}/)?.[1] ?? '';
   assert.ok(zIndex(contentRule) < zIndex(headerRule));
   assert.match(contentRule, /transform:none/);
-  assert.match(backdropRule, /position:fixed/);
   assert.match(headerRule, /transform:translateZ\(0\)/);
   assert.doesNotMatch(shell, /app-header-backdrop/);
-  assert.match(css, /\.is-environment\[data-view="detail"\] \.app-view::after\{display:none\}/);
-  assert.match(css, /\.environment-view::after\{[^}]*backdrop-filter:blur\(16px\)/);
+  assert.doesNotMatch(css, /(?:\.app-view|\.environment-view)::after/);
   assert.match(css, /\.environment-map-top-actions button\{[^}]*backdrop-filter:none/);
-  assert.match(css, /\.is-map-clean \.environment-view::after,/);
   assert.ok(css.includes('.app-header-actions .environment-map-top-actions{'));
   assert.ok(css.includes('.app-stage.is-environment .environment-canvas{z-index:0}'));
   assert.ok(css.includes('.app-stage.is-environment .environment-controls{z-index:20;pointer-events:none}'));
