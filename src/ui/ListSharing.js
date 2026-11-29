@@ -1,9 +1,9 @@
-import {bindNotesBoard} from './ShopPairing.js?v=0.5.40';
-import {renderListControls} from './ListControls.js?v=0.5.40';
-import {renderObjectStrip} from './ObjectStrip.js?v=0.5.40';
-import {sortList} from '../core/storage/ListOrder.js?v=0.5.40';
-import {boardDeckPill,wrapBoardSurface} from './BoardChrome.js?v=0.5.40';
-import {bindBoardDeckGestures} from './BoardDeckGestures.js?v=0.5.40';
+import {bindNotesBoard} from './ShopPairing.js?v=0.5.41';
+import {renderListControls} from './ListControls.js?v=0.5.41';
+import {renderObjectStrip} from './ObjectStrip.js?v=0.5.41';
+import {sortList} from '../core/storage/ListOrder.js?v=0.5.41';
+import {boardDeckPill,wrapBoardSurface} from './BoardChrome.js?v=0.5.41';
+import {bindBoardDeckGestures} from './BoardDeckGestures.js?v=0.5.41';
 
 // Same board shell and people strips as card sharing; grants stay list-specific.
 export function openListShare(list,{store,api,onOpen,onClose=()=>{}}){

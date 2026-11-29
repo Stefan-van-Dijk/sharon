@@ -1,4 +1,4 @@
-import { resolveLocation } from './LocationHierarchy.js?v=0.5.40';
+import { resolveLocation } from './LocationHierarchy.js?v=0.5.41';
 
 export class LocationTriggerService {
   #store;

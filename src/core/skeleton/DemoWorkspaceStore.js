@@ -1,5 +1,5 @@
-import { IdentifierService } from '../ids/IdentifierService.js?v=0.5.40';
-import { demoWorkspace, saveDemoDataset } from './SkeletonCore.js?v=0.5.40';
+import { IdentifierService } from '../ids/IdentifierService.js?v=0.5.41';
+import { demoWorkspace, saveDemoDataset } from './SkeletonCore.js?v=0.5.41';
 
 // One test workspace for the same production modules and context rules.
 // Existing graph identifiers and legacy test metadata remain readable.
