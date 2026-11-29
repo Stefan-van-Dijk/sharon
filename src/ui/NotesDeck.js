@@ -1,7 +1,7 @@
-import {sharonLogo} from './Brand.js?v=0.5.40';
-import {SHOPLIST_URL} from '../core/shoplist/ShopListService.js?v=0.5.40';
-import {boardDeckPill,wrapBoardSurface} from './BoardChrome.js?v=0.5.40';
-import {bindBoardDeckGestures} from './BoardDeckGestures.js?v=0.5.40';
+import {sharonLogo} from './Brand.js?v=0.5.41';
+import {SHOPLIST_URL} from '../core/shoplist/ShopListService.js?v=0.5.41';
+import {boardDeckPill,wrapBoardSurface} from './BoardChrome.js?v=0.5.41';
+import {bindBoardDeckGestures} from './BoardDeckGestures.js?v=0.5.41';
 
 // One selected record is mounted; navigation uses the current filtered overview.
 export function openNotesDeck({items,id,store,render,onAppReturn=()=>{},onAppView=()=>{},initialFullscreen=false,closeOnAppReturn=false}){

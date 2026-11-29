@@ -11,8 +11,8 @@
   <title>Sharon</title>
   <link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin>
   <link rel="preconnect" href="https://unpkg.com" crossorigin>
-  <link rel="manifest" href="./manifest.webmanifest?v=0.5.40">
-  <link rel="apple-touch-icon" sizes="180x180" href="./assets/sharon-icon-180.png?v=0.5.40">
+  <link rel="manifest" href="./manifest.webmanifest?v=0.5.41">
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/sharon-icon-180.png?v=0.5.41">
   <style>
     :root{color-scheme:light;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",sans-serif;background:#fff;color:#111}
     *{box-sizing:border-box}
@@ -573,13 +573,18 @@
     /* The status-bar blur and the map controls occupy separate bands. */
     .app-stage.is-environment[data-view="detail"] .app-view::after{
       position:absolute;height:var(--sharon-header-safe-top);
-      -webkit-mask-image:none;mask-image:none;
+      background:transparent;
+      -webkit-mask-image:linear-gradient(#000 72%,transparent);
+      mask-image:linear-gradient(#000 72%,transparent);
     }
-    .app-stage.is-environment[data-view="detail"] .app-header{
+    /* A continuous tint keeps map lines quiet behind the title and fades past the buttons. */
+    .app-stage.is-environment[data-view="detail"] .app-view::before{
+      content:"";position:absolute;inset:0 0 auto;z-index:40;pointer-events:none;
+      height:calc(var(--sharon-header-safe-top) + var(--sharon-header-height) + 24px);
       background:linear-gradient(to bottom,
-        transparent var(--sharon-header-safe-top),
-        rgba(255,255,255,.88) var(--sharon-header-safe-top),
-        rgba(255,255,255,.68));
+        rgba(255,255,255,.85),
+        rgba(255,255,255,.96) calc(var(--sharon-header-safe-top) + 26px),
+        transparent);
     }
     .app-stage[data-view="detail"] .app-header .persistent-brand-button,
     .app-stage[data-view="detail"] .app-header-actions{
@@ -1220,6 +1225,7 @@
     }
     /* Clean map is explicitly activated by the user. Attribution starts
        visible and can always be restored via the persistent eye control. */
+    .app-stage.is-environment.is-map-clean .app-view::before,
     .app-stage.is-environment.is-map-clean .app-view::after,
     .app-stage.is-environment.is-map-clean .app-header{
       visibility:hidden;pointer-events:none;
@@ -3492,16 +3498,16 @@
           role="img"
           aria-label="Share on"
         >
-          <g class="vector-part vector-shar"><use href="./assets/sharon-wordmark.svg?v=0.5.40#shar"></use></g>
-          <g class="vector-part vector-e"><use href="./assets/sharon-wordmark.svg?v=0.5.40#e"></use></g>
-          <g class="vector-part vector-logo"><g class="logo-layer logo-layer--outer-arcs"><image href="./assets/sharon-logo-outer-arcs.svg?v=0.5.40" x="126.02" y="37.57" width="35.26" height="35.26"></image></g><g class="logo-layer logo-layer--inner-ring"><image href="./assets/sharon-logo-inner-ring.svg?v=0.5.40" x="126.02" y="37.57" width="35.26" height="35.26"></image></g><g class="logo-layer logo-layer--diagonal-beam"><image href="./assets/sharon-logo-diagonal-beam.svg?v=0.5.40" x="126.02" y="37.57" width="35.26" height="35.26"></image></g><g class="logo-layer logo-layer--center-crescent"><image href="./assets/sharon-logo-center-crescent.svg?v=0.5.40" x="126.02" y="37.57" width="35.26" height="35.26"></image></g></g>
-          <g class="vector-part vector-o"><use href="./assets/sharon-wordmark.svg?v=0.5.40#o"></use></g>
-          <g class="vector-part vector-n"><use href="./assets/sharon-wordmark.svg?v=0.5.40#n"></use></g>
+          <g class="vector-part vector-shar"><use href="./assets/sharon-wordmark.svg?v=0.5.41#shar"></use></g>
+          <g class="vector-part vector-e"><use href="./assets/sharon-wordmark.svg?v=0.5.41#e"></use></g>
+          <g class="vector-part vector-logo"><g class="logo-layer logo-layer--outer-arcs"><image href="./assets/sharon-logo-outer-arcs.svg?v=0.5.41" x="126.02" y="37.57" width="35.26" height="35.26"></image></g><g class="logo-layer logo-layer--inner-ring"><image href="./assets/sharon-logo-inner-ring.svg?v=0.5.41" x="126.02" y="37.57" width="35.26" height="35.26"></image></g><g class="logo-layer logo-layer--diagonal-beam"><image href="./assets/sharon-logo-diagonal-beam.svg?v=0.5.41" x="126.02" y="37.57" width="35.26" height="35.26"></image></g><g class="logo-layer logo-layer--center-crescent"><image href="./assets/sharon-logo-center-crescent.svg?v=0.5.41" x="126.02" y="37.57" width="35.26" height="35.26"></image></g></g>
+          <g class="vector-part vector-o"><use href="./assets/sharon-wordmark.svg?v=0.5.41#o"></use></g>
+          <g class="vector-part vector-n"><use href="./assets/sharon-wordmark.svg?v=0.5.41#n"></use></g>
         </svg>
         <div class="intro-copy" data-intro-copy aria-live="polite"></div>
       </div>
     </section>
   </div>
-  <script type="module" src="./src/main.js?v=0.5.40"></script>
+  <script type="module" src="./src/main.js?v=0.5.41"></script>
 </body>
 </html>

@@ -1,9 +1,9 @@
-import { mountChainZonePanel } from './ChainZonePanel.js?v=0.5.40';
-import { renderCardCode } from './CardCodes.js?v=0.5.40';
-import { boardDeckPill, wrapBoardSurface } from './BoardChrome.js?v=0.5.40';
-import { bindBoardDeckGestures } from './BoardDeckGestures.js?v=0.5.40';
-import { createCardDeck,cardDistanceLabel } from '../core/cards/CardDeck.js?v=0.5.40';
-import { cardSymbol, applyCardAppearance } from './CardSymbols.js?v=0.5.40';
+import { mountChainZonePanel } from './ChainZonePanel.js?v=0.5.41';
+import { renderCardCode } from './CardCodes.js?v=0.5.41';
+import { boardDeckPill, wrapBoardSurface } from './BoardChrome.js?v=0.5.41';
+import { bindBoardDeckGestures } from './BoardDeckGestures.js?v=0.5.41';
+import { createCardDeck,cardDistanceLabel } from '../core/cards/CardDeck.js?v=0.5.41';
+import { cardSymbol, applyCardAppearance } from './CardSymbols.js?v=0.5.41';
 
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const labels={loyalty:'Klantenpas',membership:'Lidmaatschap',access:'Toegangspas',ticket:'Ticket',other:'Overige kaart'};

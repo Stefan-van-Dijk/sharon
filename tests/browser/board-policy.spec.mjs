@@ -46,9 +46,12 @@ test('full environment rail exposes a physically tappable shop control while the
   const geometry=await topControls.evaluateAll(controls=>{
     const view=document.querySelector('.app-view');
     const blur=getComputedStyle(view,'::after');
+    const fade=getComputedStyle(view,'::before');
     const blurBottom=view.getBoundingClientRect().top+parseFloat(blur.height);
     return {
       blurHeight:parseFloat(blur.height),
+      fadeHeight:parseFloat(fade.height),
+      fadesToTransparent:/rgba\(0, 0, 0, 0\)|transparent/.test(fade.backgroundImage),
       controlsBelowBlur:controls.every(control=>control.getBoundingClientRect().top>=blurBottom),
       controlsReachable:controls.every(control=>{
         const box=control.getBoundingClientRect();
@@ -56,7 +59,7 @@ test('full environment rail exposes a physically tappable shop control while the
       })
     };
   });
-  expect(geometry).toEqual({blurHeight:47,controlsBelowBlur:true,controlsReachable:true});
+  expect(geometry).toEqual({blurHeight:47,fadeHeight:125,fadesToTransparent:true,controlsBelowBlur:true,controlsReachable:true});
   const button=page.locator('[data-chain-toggle]');
   await expect(button).toBeVisible();
   await expect.poll(()=>button.evaluate(el=>{const r=el.getBoundingClientRect();return document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)===el;})).toBe(true);

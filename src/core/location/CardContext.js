@@ -1,6 +1,6 @@
-import { matchingChainBranches } from '../chains/ChainModel.js?v=0.5.40';
-import { resolveLocation } from './LocationHierarchy.js?v=0.5.40';
-import { distanceBetween } from './LocationTriggerService.js?v=0.5.40';
+import { matchingChainBranches } from '../chains/ChainModel.js?v=0.5.41';
+import { resolveLocation } from './LocationHierarchy.js?v=0.5.41';
+import { distanceBetween } from './LocationTriggerService.js?v=0.5.41';
 
 export const CARD_CONTEXT_MAX_AGE_MS = 120_000;
 
