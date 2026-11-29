@@ -1,5 +1,5 @@
-import {AccountService} from '../connection/AccountService.js?v=0.5.39';
-import {ConnectionService} from '../connection/ConnectionService.js?v=0.5.39';
+import {AccountService} from '../connection/AccountService.js?v=0.5.40';
+import {ConnectionService} from '../connection/ConnectionService.js?v=0.5.40';
 export const SHOPLIST_URL='https://stefan-van-dijk.github.io/shop/';
 export class ShopListService {
  constructor(store,connection=new ConnectionService(store)){

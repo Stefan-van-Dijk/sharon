@@ -29,10 +29,11 @@ test('full environment rail exposes a physically tappable shop control while the
   await page.goto(base+'/fixture.html');
   await page.addStyleTag({content:appStyles});
   await page.evaluate(async version=>{
-    document.body.innerHTML='<div class="app-stage is-environment" data-view="detail"><div class="app-frame"><div class="app-view"><main id="host"></main></div></div></div>';
+    document.body.innerHTML='<div class="app-stage is-environment" data-view="detail" style="--sharon-header-safe-top:47px"><div class="app-frame"><header class="app-header"><button class="persistent-brand-button">Sharon</button><div class="app-header-actions"></div></header><div class="app-view"><main id="host"></main></div></div></div>';
     const {openEnvironmentView}=await import('/src/ui/EnvironmentMapLibre.js?v='+version);
     const root=document.querySelector('#host');
-    window.stopEnvironment=openEnvironmentView(root,{store:{get:async()=>null},events:{on:()=>()=>{}},location:{latest:null},loadRenderer:()=>new Promise(()=>{})});
+    const headerActions=document.querySelector('.app-header-actions');
+    window.stopEnvironment=openEnvironmentView(root,{headerActions,store:{get:async()=>null},events:{on:()=>()=>{}},location:{latest:null},loadRenderer:()=>new Promise(()=>{})});
     const position=root.querySelector('[data-readout-position]');
     for(const [type,x] of [['touchstart',240],['touchend',140]]){
       const event=new Event(type,{bubbles:true,cancelable:true});
@@ -40,6 +41,22 @@ test('full environment rail exposes a physically tappable shop control while the
       position.dispatchEvent(event);
     }
   },version);
+  const topControls=page.locator('.app-header-actions button');
+  await expect(topControls).toHaveCount(2);
+  const geometry=await topControls.evaluateAll(controls=>{
+    const view=document.querySelector('.app-view');
+    const blur=getComputedStyle(view,'::after');
+    const blurBottom=view.getBoundingClientRect().top+parseFloat(blur.height);
+    return {
+      blurHeight:parseFloat(blur.height),
+      controlsBelowBlur:controls.every(control=>control.getBoundingClientRect().top>=blurBottom),
+      controlsReachable:controls.every(control=>{
+        const box=control.getBoundingClientRect();
+        return control.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2));
+      })
+    };
+  });
+  expect(geometry).toEqual({blurHeight:47,controlsBelowBlur:true,controlsReachable:true});
   const button=page.locator('[data-chain-toggle]');
   await expect(button).toBeVisible();
   await expect.poll(()=>button.evaluate(el=>{const r=el.getBoundingClientRect();return document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)===el;})).toBe(true);

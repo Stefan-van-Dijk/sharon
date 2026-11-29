@@ -11,8 +11,8 @@
   <title>Sharon</title>
   <link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin>
   <link rel="preconnect" href="https://unpkg.com" crossorigin>
-  <link rel="manifest" href="./manifest.webmanifest?v=0.5.39">
-  <link rel="apple-touch-icon" sizes="180x180" href="./assets/sharon-icon-180.png?v=0.5.39">
+  <link rel="manifest" href="./manifest.webmanifest?v=0.5.40">
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/sharon-icon-180.png?v=0.5.40">
   <style>
     :root{color-scheme:light;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",sans-serif;background:#fff;color:#111}
     *{box-sizing:border-box}
@@ -538,6 +538,7 @@
        The fixed chrome owns only the controls; content owns the whole screen. */
     .app-stage[data-view="detail"]{
       --sharon-header-height:54px;
+      --sharon-header-safe-top:env(safe-area-inset-top, 0px);
       width:100%;height:100dvh;min-height:100dvh;padding:0!important;
       touch-action:pan-y;overscroll-behavior-x:none;
     }
@@ -552,8 +553,8 @@
     }
     .app-stage[data-view="detail"] .app-header{
       position:fixed;left:0;right:0;top:0;z-index:40;
-      height:calc(env(safe-area-inset-top) + var(--sharon-header-height));
-      min-height:0;padding:calc(env(safe-area-inset-top) + 5px)
+      height:calc(var(--sharon-header-safe-top) + var(--sharon-header-height));
+      min-height:0;padding:calc(var(--sharon-header-safe-top) + 5px)
         max(22px,env(safe-area-inset-right)) 0
         max(22px,env(safe-area-inset-left));
       display:flex;align-items:center;gap:9px;
@@ -563,13 +564,23 @@
     /* Keep the fixed blur inside the content stack, below the header controls. */
     .app-stage[data-view="detail"] .app-view::after{
       content:"";position:fixed;inset:0 0 auto;z-index:39;pointer-events:none;
-      height:calc(env(safe-area-inset-top) + var(--sharon-header-height));
+      height:calc(var(--sharon-header-safe-top) + var(--sharon-header-height));
       background:rgba(255,255,255,.62);
       -webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);
       -webkit-mask-image:linear-gradient(#000 70%,transparent);
       mask-image:linear-gradient(#000 70%,transparent);
     }
-    .app-stage.is-environment[data-view="detail"] .app-view::after{position:absolute}
+    /* The status-bar blur and the map controls occupy separate bands. */
+    .app-stage.is-environment[data-view="detail"] .app-view::after{
+      position:absolute;height:var(--sharon-header-safe-top);
+      -webkit-mask-image:none;mask-image:none;
+    }
+    .app-stage.is-environment[data-view="detail"] .app-header{
+      background:linear-gradient(to bottom,
+        transparent var(--sharon-header-safe-top),
+        rgba(255,255,255,.88) var(--sharon-header-safe-top),
+        rgba(255,255,255,.68));
+    }
     .app-stage[data-view="detail"] .app-header .persistent-brand-button,
     .app-stage[data-view="detail"] .app-header-actions{
       pointer-events:auto;
@@ -3481,16 +3492,16 @@
           role="img"
           aria-label="Share on"
         >
-          <g class="vector-part vector-shar"><use href="./assets/sharon-wordmark.svg?v=0.5.39#shar"></use></g>
-          <g class="vector-part vector-e"><use href="./assets/sharon-wordmark.svg?v=0.5.39#e"></use></g>
-          <g class="vector-part vector-logo"><g class="logo-layer logo-layer--outer-arcs"><image href="./assets/sharon-logo-outer-arcs.svg?v=0.5.39" x="126.02" y="37.57" width="35.26" height="35.26"></image></g><g class="logo-layer logo-layer--inner-ring"><image href="./assets/sharon-logo-inner-ring.svg?v=0.5.39" x="126.02" y="37.57" width="35.26" height="35.26"></image></g><g class="logo-layer logo-layer--diagonal-beam"><image href="./assets/sharon-logo-diagonal-beam.svg?v=0.5.39" x="126.02" y="37.57" width="35.26" height="35.26"></image></g><g class="logo-layer logo-layer--center-crescent"><image href="./assets/sharon-logo-center-crescent.svg?v=0.5.39" x="126.02" y="37.57" width="35.26" height="35.26"></image></g></g>
-          <g class="vector-part vector-o"><use href="./assets/sharon-wordmark.svg?v=0.5.39#o"></use></g>
-          <g class="vector-part vector-n"><use href="./assets/sharon-wordmark.svg?v=0.5.39#n"></use></g>
+          <g class="vector-part vector-shar"><use href="./assets/sharon-wordmark.svg?v=0.5.40#shar"></use></g>
+          <g class="vector-part vector-e"><use href="./assets/sharon-wordmark.svg?v=0.5.40#e"></use></g>
+          <g class="vector-part vector-logo"><g class="logo-layer logo-layer--outer-arcs"><image href="./assets/sharon-logo-outer-arcs.svg?v=0.5.40" x="126.02" y="37.57" width="35.26" height="35.26"></image></g><g class="logo-layer logo-layer--inner-ring"><image href="./assets/sharon-logo-inner-ring.svg?v=0.5.40" x="126.02" y="37.57" width="35.26" height="35.26"></image></g><g class="logo-layer logo-layer--diagonal-beam"><image href="./assets/sharon-logo-diagonal-beam.svg?v=0.5.40" x="126.02" y="37.57" width="35.26" height="35.26"></image></g><g class="logo-layer logo-layer--center-crescent"><image href="./assets/sharon-logo-center-crescent.svg?v=0.5.40" x="126.02" y="37.57" width="35.26" height="35.26"></image></g></g>
+          <g class="vector-part vector-o"><use href="./assets/sharon-wordmark.svg?v=0.5.40#o"></use></g>
+          <g class="vector-part vector-n"><use href="./assets/sharon-wordmark.svg?v=0.5.40#n"></use></g>
         </svg>
         <div class="intro-copy" data-intro-copy aria-live="polite"></div>
       </div>
     </section>
   </div>
-  <script type="module" src="./src/main.js?v=0.5.39"></script>
+  <script type="module" src="./src/main.js?v=0.5.40"></script>
 </body>
 </html>
