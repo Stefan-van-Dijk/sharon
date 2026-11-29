@@ -45,21 +45,27 @@ test('full environment rail exposes a physically tappable shop control while the
   await expect(topControls).toHaveCount(2);
   const geometry=await topControls.evaluateAll(controls=>{
     const view=document.querySelector('.app-view');
-    const blur=getComputedStyle(view,'::after');
-    const fade=getComputedStyle(view,'::before');
-    const blurBottom=view.getBoundingClientRect().top+parseFloat(blur.height);
+    const map=document.querySelector('.environment-view');
+    const header=document.querySelector('.app-header');
+    const glass=getComputedStyle(map,'::after');
+    const glassBottom=map.getBoundingClientRect().top+parseFloat(glass.height);
     return {
-      blurHeight:parseFloat(blur.height),
-      fadeHeight:parseFloat(fade.height),
-      fadesToTransparent:/rgba\(0, 0, 0, 0\)|transparent/.test(fade.backgroundImage),
-      controlsBelowBlur:controls.every(control=>control.getBoundingClientRect().top>=blurBottom),
+      sharedBlurHidden:getComputedStyle(view,'::after').display==='none',
+      glassCoversMapBehindHeader:glassBottom>header.getBoundingClientRect().bottom,
+      glassBlursMap:(glass.backdropFilter||glass.webkitBackdropFilter).includes('blur(16px)'),
+      glassFades:(glass.maskImage||glass.webkitMaskImage).includes('gradient'),
+      controlsOutsideMap:controls.every(control=>!map.contains(control)),
+      controlsUnfiltered:controls.every(control=>getComputedStyle(control).filter==='none'),
       controlsReachable:controls.every(control=>{
         const box=control.getBoundingClientRect();
         return control.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2));
       })
     };
   });
-  expect(geometry).toEqual({blurHeight:47,fadeHeight:125,fadesToTransparent:true,controlsBelowBlur:true,controlsReachable:true});
+  expect(geometry).toEqual({
+    sharedBlurHidden:true,glassCoversMapBehindHeader:true,glassBlursMap:true,
+    glassFades:true,controlsOutsideMap:true,controlsUnfiltered:true,controlsReachable:true
+  });
   const button=page.locator('[data-chain-toggle]');
   await expect(button).toBeVisible();
   await expect.poll(()=>button.evaluate(el=>{const r=el.getBoundingClientRect();return document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)===el;})).toBe(true);
