@@ -1,13 +1,13 @@
-import {EVENT_LINE_URL,eventLineConnected,setEventLineConnected} from '../core/events/EventLineSource.js?v=0.5.42';
-import {moduleIcon,homeModules,homeOrder} from './ModuleIcons.js?v=0.5.42';
-import {openAppIntroBoard,openShopListFullscreen} from './ShopPairing.js?v=0.5.42';
-import {sharonLogo} from './Brand.js?v=0.5.42';
-import {renderObjectStrip} from './ObjectStrip.js?v=0.5.42';
-import {bindSwipeRows} from './SwipeRows.js?v=0.5.42';
-import {AccountService} from '../core/connection/AccountService.js?v=0.5.42';
-import {openAccountBoard} from './AccountBoard.js?v=0.5.42';
-import {ShopListService} from '../core/shoplist/ShopListService.js?v=0.5.42';
-import {ConnectionService} from '../core/connection/ConnectionService.js?v=0.5.42';
+import {EVENT_LINE_URL,eventLineConnected,setEventLineConnected} from '../core/events/EventLineSource.js?v=0.5.43';
+import {moduleIcon,homeModules,homeOrder} from './ModuleIcons.js?v=0.5.43';
+import {openAppIntroBoard,openShopListFullscreen} from './ShopPairing.js?v=0.5.43';
+import {sharonLogo} from './Brand.js?v=0.5.43';
+import {renderObjectStrip} from './ObjectStrip.js?v=0.5.43';
+import {bindSwipeRows} from './SwipeRows.js?v=0.5.43';
+import {AccountService} from '../core/connection/AccountService.js?v=0.5.43';
+import {openAccountBoard} from './AccountBoard.js?v=0.5.43';
+import {ShopListService} from '../core/shoplist/ShopListService.js?v=0.5.43';
+import {ConnectionService} from '../core/connection/ConnectionService.js?v=0.5.43';
 
 // Keep the saved ShopList layout as the shared starting point.
 const appBoardLayoutKey = 'apps.shoplist.board.layout';
