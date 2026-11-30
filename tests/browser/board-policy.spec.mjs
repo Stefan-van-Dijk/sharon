@@ -46,14 +46,9 @@ test('full environment rail exposes a physically tappable shop control while the
   const geometry=await topControls.evaluateAll(controls=>{
     const view=document.querySelector('.app-view');
     const map=document.querySelector('.environment-view');
-    const header=document.querySelector('.app-header');
-    const glass=getComputedStyle(map,'::after');
-    const glassBottom=map.getBoundingClientRect().top+parseFloat(glass.height);
     return {
-      sharedBlurHidden:getComputedStyle(view,'::after').display==='none',
-      glassCoversMapBehindHeader:glassBottom>header.getBoundingClientRect().bottom,
-      glassBlursMap:(glass.backdropFilter||glass.webkitBackdropFilter).includes('blur(16px)'),
-      glassFades:(glass.maskImage||glass.webkitMaskImage).includes('gradient'),
+      sharedBackdropAbsent:getComputedStyle(view,'::after').content==='none',
+      mapBackdropAbsent:getComputedStyle(map,'::after').content==='none',
       controlsOutsideMap:controls.every(control=>!map.contains(control)),
       controlsUnfiltered:controls.every(control=>getComputedStyle(control).filter==='none'),
       controlsReachable:controls.every(control=>{
@@ -63,8 +58,8 @@ test('full environment rail exposes a physically tappable shop control while the
     };
   });
   expect(geometry).toEqual({
-    sharedBlurHidden:true,glassCoversMapBehindHeader:true,glassBlursMap:true,
-    glassFades:true,controlsOutsideMap:true,controlsUnfiltered:true,controlsReachable:true
+    sharedBackdropAbsent:true,mapBackdropAbsent:true,
+    controlsOutsideMap:true,controlsUnfiltered:true,controlsReachable:true
   });
   const button=page.locator('[data-chain-toggle]');
   await expect(button).toBeVisible();
@@ -456,7 +451,7 @@ test('Paris shop markers appear from regional discovery when Sharon storage is u
 });
 
 for (const standalone of [false, true]) {
-  test(`module header accounts for iOS system blur only with standalone=${standalone}`, async ({page}) => {
+  test(`module header aligns to the safe area with standalone=${standalone}`, async ({page}) => {
     await page.addInitScript(value => {
       Object.defineProperty(navigator, 'standalone', {value, configurable:true});
     }, standalone);
@@ -474,15 +469,17 @@ for (const standalone of [false, true]) {
     }, version);
 
     const header = page.locator('[data-app-header]');
-    const headerHeight = standalone ? 125 : 101;
+    const headerHeight = 101;
     await page.locator('.module-list [data-module="environment"]').tap();
     await expect(header).toHaveCSS('height', `${headerHeight}px`);
     const map = page.locator('.environment-view');
-    await expect.poll(() => map.evaluate(el => getComputedStyle(el, '::after').height)).toBe(`${headerHeight + 24}px`);
+    await expect.poll(() => map.evaluate(el => getComputedStyle(el, '::after').content)).toBe('none');
     expect((await map.boundingBox()).y).toBeCloseTo((await header.boundingBox()).y);
     const controls = header.locator('[data-header-actions] button');
     await expect(controls).toHaveCount(2);
-    expect((await controls.first().boundingBox()).y).toBeGreaterThanOrEqual(standalone ? 76 : 52);
+    const controlsTop = (await controls.first().boundingBox()).y;
+    expect(controlsTop).toBeGreaterThanOrEqual(52);
+    expect(controlsTop).toBeLessThan(57);
     await header.locator('[data-brand-control]').tap();
 
     await page.locator('[data-home-manage]').tap();
