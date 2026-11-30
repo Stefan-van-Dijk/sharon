@@ -46,14 +46,9 @@ test('full environment rail exposes a physically tappable shop control while the
   const geometry=await topControls.evaluateAll(controls=>{
     const view=document.querySelector('.app-view');
     const map=document.querySelector('.environment-view');
-    const header=document.querySelector('.app-header');
-    const glass=getComputedStyle(map,'::after');
-    const glassBottom=map.getBoundingClientRect().top+parseFloat(glass.height);
     return {
-      sharedBlurHidden:getComputedStyle(view,'::after').display==='none',
-      glassCoversMapBehindHeader:glassBottom>header.getBoundingClientRect().bottom,
-      glassBlursMap:(glass.backdropFilter||glass.webkitBackdropFilter).includes('blur(16px)'),
-      glassFades:(glass.maskImage||glass.webkitMaskImage).includes('gradient'),
+      sharedBackdropAbsent:getComputedStyle(view,'::after').content==='none',
+      mapBackdropAbsent:getComputedStyle(map,'::after').content==='none',
       controlsOutsideMap:controls.every(control=>!map.contains(control)),
       controlsUnfiltered:controls.every(control=>getComputedStyle(control).filter==='none'),
       controlsReachable:controls.every(control=>{
@@ -63,8 +58,8 @@ test('full environment rail exposes a physically tappable shop control while the
     };
   });
   expect(geometry).toEqual({
-    sharedBlurHidden:true,glassCoversMapBehindHeader:true,glassBlursMap:true,
-    glassFades:true,controlsOutsideMap:true,controlsUnfiltered:true,controlsReachable:true
+    sharedBackdropAbsent:true,mapBackdropAbsent:true,
+    controlsOutsideMap:true,controlsUnfiltered:true,controlsReachable:true
   });
   const button=page.locator('[data-chain-toggle]');
   await expect(button).toBeVisible();
