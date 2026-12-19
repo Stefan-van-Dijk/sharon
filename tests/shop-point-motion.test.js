@@ -32,3 +32,14 @@ test('new points enter in small groups and later source updates do not restart t
  now=100;motion.update({features});now=220;tick();assert.equal(states.get(0),1);assert.ok(states.get(20)>0&&states.get(20)<1);
  now=280;tick();assert.equal(states.get(20),1);motion.destroy();
 });
+
+test('a saved location replaces its shop marker even before its fade has finished',()=>{
+ let data;
+ const map={getSource:()=>({setData:d=>{data=d;}}),setFeatureState(){}};
+ const motion=createShopPointMotion(map,'shops',{reduced:false,clock:()=>0,frame:()=>1,cancel(){}});
+ const features=['node/1','node/2'].map((sourceRef,id)=>({id,properties:{id,sourceRef}}));
+ motion.update({features});
+ motion.update({features:[]},new Set(['node/1']));
+ assert.deepEqual(data.features,[features[1]]);
+ motion.destroy();
+});

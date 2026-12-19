@@ -44,3 +44,50 @@ test('empty stale coverage is not mistaken for an empty completed search',async(
  const cache=new EnvironmentShopCache(async()=>({ok:true,json:async()=>({...snapshot,stale:true})}));let discoveries=0;
  await cache.area(bounds,{discover:async()=>{discoveries++;return snapshot;}});assert.equal(discoveries,1);
 });
+
+test('a shared miss requests only bounds and a second device reads the same point',async()=>{
+ const {ChainBrowse}=await import('../src/core/chains/ChainBrowse.js');
+ const actions=[];let warmed=false;
+ const fetcher=async(url,o)=>{
+  assert.ok(url.endsWith('/tiles.php'));
+  const q=JSON.parse(o.body);actions.push(q.action);
+  assert.deepEqual(q,{action:q.action,bounds,force:false});
+  if(q.action==='shops-refresh')warmed=true;
+  if(!warmed)return {ok:false,status:404,json:async()=>({error:'shop_area_unavailable',sharedRefresh:true})};
+  return {ok:true,json:async()=>({...snapshot,coverage:'WORLD',sharedRefresh:true,
+   points:[['SharedShop01','',4405000,51225000,'Bakker','node/1']]})};
+ };
+ const browse=()=>new ChainBrowse({useAreaStorage:true,fetcher});
+ const a=await browse().area(bounds),b=await browse().area(bounds);
+ assert.equal(a.points[0].id,'SharedShop01');
+ assert.deepEqual(b.points,a.points);
+ assert.deepEqual(actions,['shops-read','shops-refresh','shops-read']);
+});
+
+test('stale shared points remain visible while a single paced server refresh runs',async()=>{
+ let release,updated,started=0;
+ const old={...snapshot,stale:true,sharedRefresh:true,points:[['cached']]};
+ const cache=new EnvironmentShopCache(async(_url,o)=>{
+  if(JSON.parse(o.body).action==='shops-read')return {ok:true,json:async()=>old};
+  await new Promise(resolve=>{release=resolve;});
+  return {ok:true,json:async()=>snapshot};
+ });
+ const options={discover:()=>assert.fail('no device discovery'),refreshShared:work=>{started++;return work();},onUpdate:data=>{updated=data;}};
+ assert.equal(await cache.area(bounds,options),old);
+ assert.equal(await cache.area(bounds,options),old);
+ assert.equal(started,1);
+ assert.equal(updated,undefined);
+ release();await cache.background;await new Promise(r=>setImmediate(r));
+ assert.equal(updated,snapshot);
+});
+
+test('a busy shared refresh does not multiply source requests via the Dutch fallback',async()=>{
+ const {ChainBrowse}=await import('../src/core/chains/ChainBrowse.js');
+ const actions=[];
+ const browse=new ChainBrowse({useAreaStorage:true,fetcher:async(url,o)=>{
+  const q=JSON.parse(o.body);actions.push(q.action);
+  return {ok:false,status:q.action==='shops-read'?404:503,json:async()=>({error:'shop_area_unavailable',sharedRefresh:true})};
+ }});
+ await assert.rejects(browse.area(bounds),{shopSourceBusy:true});
+ assert.deepEqual(actions,['shops-read','shops-refresh']);
+});

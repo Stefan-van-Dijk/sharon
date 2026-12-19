@@ -105,6 +105,9 @@ test('Omgeving uses local chain points, saves a branch to Locations and does not
   popupNode.querySelector('button').click();
   const saved=await until(async()=>(await app.store.getAll('objects')).find(item=>item.type==='location'&&item.data?.branchId==='branch000001'));
   assert.equal(saved.data.chainId,'Q1653985');assert.equal(saved.data.personalZone,undefined);assert.equal(saved.data.coordinates.lat,52);
+  await until(()=>sources.get('sharon-chain-branches').data.features.length===0);
+  assert.equal(layer.getBoards().length,1);
+  assert.equal(layer.getBoards()[0].id,saved.id,'the saved location takes over its original marker and board');
   assert.equal(app.requests.length,0);assert.equal((await app.store.getAll('meta')).some(item=>item.key.includes('filter')),false);
  }finally{layer?.destroy();app.close();}
 });

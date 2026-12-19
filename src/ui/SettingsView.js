@@ -1,4 +1,4 @@
-import {ConnectionService} from '../core/connection/ConnectionService.js?v=0.5.45';
+import {ConnectionService} from '../core/connection/ConnectionService.js?v=0.5.46';
 export function openSettings(root, {
   settings,
   install,

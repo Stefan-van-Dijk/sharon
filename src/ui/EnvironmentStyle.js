@@ -18,6 +18,16 @@ export const environmentStyle = {
         "background-color": "#ffffff"
       }
     },
+    // Keep POIs available to querySourceFeatures when MapLibre overzooms
+    // z14 tiles. Only the interactive Sharon layer draws the actual points.
+    {
+      "id": "shop-preview-source",
+      "type": "circle",
+      "source": "openmaptiles",
+      "source-layer": "poi",
+      "minzoom": 14,
+      "filter": ["==", ["literal", 1], 0]
+    },
     {
       "id": "forest",
       "type": "fill",

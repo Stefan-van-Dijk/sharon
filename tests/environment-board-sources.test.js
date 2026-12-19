@@ -81,3 +81,20 @@ test('both modes remove excluded boards, update refreshed records, and close an 
   if(explore)assert.equal(closed,1);
  }}finally{globalThis.localStorage=old;}
 });
+
+test('swiping promotes a tile to a registered shop and then a saved place exactly once',()=>{
+ const old=globalThis.localStorage;
+ globalThis.localStorage={getItem:key=>key==='sharon.boards.discover-while-browsing.v1'?'true':null};
+ try{
+  const coordinates={lat:52,lng:5};
+  let shop={id:'preview',sourceRef:'node/11',coordinates},nav,active;
+  const other={id:'other',sourceRef:'node/12',coordinates:{lat:52.001,lng:5}};
+  const deck=createEnvironmentBoardSources({onOpen:(item,navigation)=>{active=item;nav=navigation;}});
+  deck.register({getBoards:()=>[shop,other]});
+  deck.show(shop,coordinates);
+  shop={...shop,id:'canonical'};nav.onNext();assert.equal(active,other);
+  nav.onNext();assert.equal(active,shop);
+  shop={type:'location',id:'saved',data:{coordinates,sourceRef:'node/11'}};
+  nav.onNext();assert.equal(active,other);nav.onNext();assert.equal(active,shop);
+ }finally{globalThis.localStorage=old;}
+});

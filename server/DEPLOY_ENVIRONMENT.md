@@ -12,7 +12,7 @@ naar:
 
 `/environment/api/tiles.php`
 
-op sharon.life.
+op sharon.life. Voor de gedeelde winkelgegevens vanaf 0.5.46 gelden de twee stappen hieronder.
 
 De PHP-endpoint maakt daarna zelf deze structuur aan:
 
@@ -31,6 +31,44 @@ Voor een 4-tekengebied stopt het pad eerder. Voorbeeld:
 of:
 
 `/environment/tiles/Aa/AaAd/AaAdhF/street.json`
+
+## Gedeelde winkelgegevens vanaf 0.5.46
+
+De webrelease installeert de twee PHP-bestanden op sharon.life niet automatisch.
+Plaats ze in deze volgorde.
+
+1. Kopieer `server/chains.php` naar `/log/api/chains.php`.
+2. Kopieer `server/environment.php` naar `/environment/api/tiles.php`.
+
+Behoud de bestaande bestanden in `/environment/shops/` en `/log/private/chains/`.
+PHP heeft schrijfrechten nodig op de winkelopslag, de broncache en de index
+`world-identities`. Scherm `/log/private/` en `/environment/shops/` af voor
+rechtstreekse HTTP-toegang. De app leest de winkelgegevens via `tiles.php`.
+Dezelfde index koppelt een OSM-verwijzing aan de winkel-ID op de kaart en in het detailvenster.
+
+Controleer de installatie met een JSON-POST naar `/environment/api/tiles.php`.
+
+```json
+{"action":"shops-read","bounds":[2.34,48.85,2.36,48.87],"force":false}
+```
+
+De server meldt `"sharedRefresh":true` bij een opgeslagen gebied (HTTP 200)
+en bij een ontbrekend gebied (HTTP 404 met `shop_area_unavailable`). Bij een
+ontbrekende of oudere versie van `chains.php` blijft de app de bestaande
+terugvalroute gebruiken.
+
+Gebruik voor een ontbrekend gebied dezelfde aanvraag met `"action":"shops-refresh"`.
+De server accepteert alleen de actie, de gebiedsgrenzen en de optie `force`.
+Hij haalt de openbare winkelpunten zelf op. Binnen het Europese zoekvenster
+`[-12,35,32,60]` probeert hij eerst de regionale Overpass-bron en bij een
+bronfout een wereldwijde bron. Elders gebruikt hij de wereldwijde bronnen.
+De bestaande aanvraaglimieten en de broncache van vijftien minuten blijven gelden.
+
+Herhaal daarna `shops-read`. Na een volledige controle hoort de server HTTP 200
+met `"stale":false` en dezelfde winkel-ID's terug te geven. De controle blijft
+twee kalendermaanden geldig voor het gecontroleerde deel van het gebied.
+Een afgekapt resultaat vernieuwt de controledatum niet. Bij HTTP 503 is de
+bron bezet of tijdelijk onbereikbaar. Probeer het dan later opnieuw.
 
 ## Identifierhiërarchie
 

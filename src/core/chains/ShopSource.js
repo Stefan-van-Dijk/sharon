@@ -1,10 +1,17 @@
-import {IdentifierService} from '../ids/IdentifierService.js?v=0.5.45';
-const identities=new Map();
-function identity(ref){
+import {IdentifierService} from '../ids/IdentifierService.js?v=0.5.46';
+const identities=new Map(),previews=new Map();
+export function shopIdentity(ref,persist=true){
  if(identities.has(ref))return identities.get(ref);
+ // Scrolling through dense map tiles must not issue hundreds of synchronous
+ // storage reads and writes. Persist identity only on actual source discovery.
+ if(!persist){
+  if(!previews.has(ref))previews.set(ref,IdentifierService.create());
+  if(previews.size>4000)previews.delete(previews.keys().next().value);
+  return previews.get(ref);
+ }
  let id;try{id=localStorage.getItem('sharon.shop.identity.'+ref);}catch{}
- if(!IdentifierService.isValid(id)){id=IdentifierService.create();try{localStorage.setItem('sharon.shop.identity.'+ref,id);}catch{}}
- identities.set(ref,id);return id;
+ if(!IdentifierService.isValid(id)){id=previews.get(ref)||IdentifierService.create();try{localStorage.setItem('sharon.shop.identity.'+ref,id);}catch{}}
+ previews.delete(ref);identities.set(ref,id);return id;
 }
 // Direct, bounded OSM discovery also works before a Sharon PHP server is installed.
 export async function fetchShopSource(input,{fetcher=fetch,signal,preferRegional=false}={}){
@@ -38,7 +45,7 @@ export async function fetchShopSource(input,{fetcher=fetch,signal,preferRegional
   const t=e.tags||{},lat=e.lat??e.center?.lat,lng=e.lon??e.center?.lon,kind=t.shop||t.amenity;
   const allowed=Boolean(t.shop)||['restaurant','cafe','fast_food','bar','pub','pharmacy','fuel','charging_station','bank','post_office'].includes(kind);
   if(!['node','way','relation'].includes(e.type)||!Number.isSafeInteger(e.id)||!allowed||['no','vacant'].includes(kind)||!Number.isFinite(lat)||!Number.isFinite(lng))continue;
-  const ref=e.type+'/'+e.id,id=input.action==='detail'&&ref===input.sourceRef?input.id:identity(ref),chainId=/^Q[1-9][0-9]*$/.test(t['brand:wikidata']||'')?t['brand:wikidata']:'';
+  const ref=e.type+'/'+e.id,id=input.action==='detail'&&ref===input.sourceRef?input.id:shopIdentity(ref),chainId=/^Q[1-9][0-9]*$/.test(t['brand:wikidata']||'')?t['brand:wikidata']:'';
   if(input.chainId&&chainId!==input.chainId)continue;
   const name=String(t.name||t.brand||kind);points.push([id,chainId,Math.round(lng*1e6),Math.round(lat*1e6),name,ref]);kinds[id]=kind;
   details[id]={id,chainId,sourceRef:ref,kind,address:['addr:street','addr:housenumber','addr:postcode','addr:city'].map(k=>t[k]).filter(Boolean).join(' '),openingHours:t.opening_hours||'',website:t.website||t['contact:website']||''};
