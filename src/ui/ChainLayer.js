@@ -1,26 +1,26 @@
-import {createShopPointMotion,shopOpacity,shopRadius} from './ShopPointMotion.js?v=0.5.44';
-import { informationFeedback } from '../core/information/InformationFeedbackService.js?v=0.5.44';
-import { inBoardViewport, boardViewportLocked, onBoardViewportLock } from './BoardViewport.js?v=0.5.44';
-import { mountSourceSheetHandle } from './SourceSheetHandle.js?v=0.5.44';
-import { focusTextField } from './TextInputFocus.js?v=0.5.44';
-import { inAnalysisRange, analysisFetchRadius, analysisRangeLabel, ANALYSIS_RANGE_EVENT } from './AnalysisRange.js?v=0.5.44';
-import { SHOP_CATEGORIES, shopCategory, registerMapCategoryIcons } from '../core/chains/ChainCategories.js?v=0.5.44';
-import { mountChainFilters } from './ChainFilters.js?v=0.5.44';
-import { sortBoards, boardOrderMode, BOARD_ORDER_EVENT, loadBoardSummaries } from './BoardOrder.js?v=0.5.44';
-import { closeBoardOrder } from './BoardOrderControls.js?v=0.5.44';
-import { createBoardMapAlignment } from './BoardMapAlignment.js?v=0.5.44';
-import { ChainBrowse, shopViewportBounds } from '../core/chains/ChainBrowse.js?v=0.5.44';
-import { placeHidden, activePlace } from './PlaceFeedback.js?v=0.5.44';
-import { OSM_MAP_CREDIT } from './EnvironmentAttribution.js?v=0.5.44';
-import { openLocationDeck } from './LocationDeck.js?v=0.5.44';
-import { openBoardViewer } from './BoardViewer.js?v=0.5.44';
-import { localBranches, saveBranchLocation } from '../core/chains/ChainModel.js?v=0.5.44';
-import { CHAIN_CATALOG } from '../core/chains/ChainCatalog.js?v=0.5.44';
-import { distanceMeters } from '../core/location/GeographicBranchIndex.js?v=0.5.44';
+import {createShopPointMotion,shopOpacity,shopRadius} from './ShopPointMotion.js?v=0.5.45';
+import { informationFeedback } from '../core/information/InformationFeedbackService.js?v=0.5.45';
+import { inBoardViewport, boardViewportLocked, onBoardViewportLock } from './BoardViewport.js?v=0.5.45';
+import { mountSourceSheetHandle } from './SourceSheetHandle.js?v=0.5.45';
+import { focusTextField } from './TextInputFocus.js?v=0.5.45';
+import { inAnalysisRange, analysisFetchRadius, analysisRangeLabel, ANALYSIS_RANGE_EVENT } from './AnalysisRange.js?v=0.5.45';
+import { SHOP_CATEGORIES, shopCategory, registerMapCategoryIcons } from '../core/chains/ChainCategories.js?v=0.5.45';
+import { mountChainFilters } from './ChainFilters.js?v=0.5.45';
+import { sortBoards, boardOrderMode, BOARD_ORDER_EVENT, loadBoardSummaries } from './BoardOrder.js?v=0.5.45';
+import { closeBoardOrder } from './BoardOrderControls.js?v=0.5.45';
+import { createBoardMapAlignment } from './BoardMapAlignment.js?v=0.5.45';
+import { ChainBrowse, shopViewportBounds } from '../core/chains/ChainBrowse.js?v=0.5.45';
+import { placeHidden, activePlace } from './PlaceFeedback.js?v=0.5.45';
+import { OSM_MAP_CREDIT } from './EnvironmentAttribution.js?v=0.5.45';
+import { openLocationDeck } from './LocationDeck.js?v=0.5.45';
+import { openBoardViewer } from './BoardViewer.js?v=0.5.45';
+import { localBranches, saveBranchLocation } from '../core/chains/ChainModel.js?v=0.5.45';
+import { CHAIN_CATALOG } from '../core/chains/ChainCatalog.js?v=0.5.45';
+import { distanceMeters } from '../core/location/GeographicBranchIndex.js?v=0.5.45';
 let discoveryBrowse=new ChainBrowse({useAreaStorage:true});
 const discoveredBranches=new Map();
 let lastShopReset=0;
-export function mountChainLayer(map,library,{store,events,location,root,mapDisplay={},initialChainId='',manageToggle=true,externalFilters=null,onFocus=()=>{},beforeOpen=()=>{},onOpen=null}={}){
+export function mountChainLayer(map,library,{store,readObjects=()=>store.getAll('objects'),events,location,root,mapDisplay={},initialChainId='',manageToggle=true,externalFilters=null,onFocus=()=>{},beforeOpen=()=>{},onOpen=null}={}){
   const toggle=root.querySelector('[data-chain-toggle]'),select=root.querySelector('[data-chain-filter]'),status=root.querySelector('[data-chain-status]');
   let enabled=Boolean(initialChainId),selected=initialChainId,branches=[],disposed=false,popup=null,revision=0,focusPending=Boolean(initialChainId),places=[],closeDeck=null;
   const sheet=root.querySelector('[data-places-sheet]'),list=root.querySelector('[data-places-list]'),search=root.querySelector('[data-places-search]');
@@ -40,16 +40,19 @@ export function mountChainLayer(map,library,{store,events,location,root,mapDispl
   const loadArea=async()=>{
 
     if(disposed||boardViewportLocked(map)||!canBrowse||!enabled||selected==='@local')return;
-    draw();
-
     const viewport=map.getBounds(),visibleBounds=[viewport.getWest(),viewport.getSouth(),viewport.getEast(),viewport.getNorth()];
     const bounds=shopViewportBounds(map.getCenter?.()||location?.latest,visibleBounds,analysisFetchRadius());
-    if(!bounds){loadMessage='Winkelbereik is hier niet beschikbaar.';draw();return;}
-    if(request&&!request.signal.aborted&&request.shopSelection===selected){browse.setViewport(bounds);return;}
-    const run=++queryRevision;request?.abort();
-    request=new AbortController();request.shopSelection=selected;const signal=request.signal;
+    if(!bounds){queryRevision++;request?.abort();request=null;loadMessage='Winkelbereik is hier niet beschikbaar.';draw();return;}
+    const sameView=request&&request.shopSelection===selected&&request.bounds.every((v,i)=>v===bounds[i]);
+    if(sameView&&request.loading)return;
+    const run=++queryRevision;
+    if(!sameView){
+      request?.abort();
+      request=new AbortController();request.shopSelection=selected;request.bounds=bounds;
+    }
+    request.loading=true;const signal=request.signal;
     browse.catalog(signal).then(value=>{if(!disposed&&run===queryRevision){catalog=value;paintOptions();}}).catch(()=>{});
-    loadMessage='Winkelvestigingen ophalen…';draw();
+    loadMessage='Winkelvestigingen ophalen…';status.textContent=loadMessage;
     const applyArea=area=>{
       if(disposed||run!==queryRevision||signal.aborted)return;
       area.points.forEach(item=>discoveredBranches.set(item.sourceRef,item));remote=[...discoveredBranches.values()];
@@ -58,12 +61,34 @@ export function mountChainLayer(map,library,{store,events,location,root,mapDispl
       loadMessage=area.loading?'Winkels aanvullen… '+area.loaded+'/'+area.total+' gebieden':area.message||
         (area.truncated||area.incomplete?'Gebied gedeeltelijk doorzocht · zoom in voor meer winkels.':'');draw();
     };
-    try{const area=await browse.progressiveArea(bounds,selected,signal,applyArea);applyArea(area);}
-    catch(error){if(disposed||run!==queryRevision||signal.aborted)return;loadMessage=error.message+' Lokale gegevens blijven beschikbaar.';draw();}
-    finally{if(run===queryRevision)request=null;}
+    // Show the first cell immediately. Subsequent snapshots are cumulative,
+    // so one update per frame is sufficient even with dozens of cache hits.
+    let frame=null,latest=null;
+    const flush=()=>{frame=null;if(latest)applyArea(latest);latest=null;};
+    const progress=area=>{
+      latest=area;
+      if(area.loaded===1)flush();
+      else if(frame===null)frame=requestAnimationFrame(flush);
+    };
+    try{await browse.progressiveArea(bounds,selected,signal,progress,80);}
+    catch(error){
+      if(disposed||run!==queryRevision||signal.aborted)return;
+      if(latest)applyArea(latest);latest=null;
+      loadMessage=error.message+' Lokale gegevens blijven beschikbaar.';draw();
+    }finally{
+      if(frame!==null)cancelAnimationFrame(frame);
+      flush();
+      if(run===queryRevision)request.loading=false;
+    }
   };
-  browse.onStoredUpdate=()=>{if(!disposed)schedule();};
-  const schedule=()=>{clearTimeout(timer);if(!disposed&&!boardViewportLocked(map))timer=setTimeout(loadArea,400);};
+  const storedUpdate=()=>{if(!disposed)schedule();};
+  browse.onStoredUpdate=storedUpdate;
+  const schedule=()=>{
+    clearTimeout(timer);
+    if(disposed||boardViewportLocked(map)||!enabled||!canBrowse)return;
+    if(request&&request.shopSelection!==selected){queryRevision++;request.abort();request=null;loadMessage='';}
+    if(selected!=='@local')timer=setTimeout(loadArea,0);
+  };
   listeners.push(onBoardViewportLock(map,()=>{if(!boardViewportLocked(map)){schedule();return;}queryRevision++;request?.abort();request=null;clearTimeout(timer);}));
   const listen=(node,name,fn,options)=>{node?.addEventListener(name,fn,options);listeners.push(()=>node?.removeEventListener(name,fn,options));};
   const showSheet=value=>{
@@ -146,9 +171,12 @@ export function mountChainLayer(map,library,{store,events,location,root,mapDispl
   const motion=createShopPointMotion(map,source);
   let lastPoints='';
   const draw=()=>{
-    const visible=enabled?branches.filter(branch=>(!selected||branch.chainId===selected)&&inAnalysisRange(branch.coordinates,map.getCenter?.()||location?.latest)&&filters.matches(branch)):[];
-    const data={type:'FeatureCollection',features:visible.flatMap(branch=>branch.coordinates?[{type:'Feature',id:branch.id,
-      geometry:{type:'Point',coordinates:[branch.coordinates.lng,branch.coordinates.lat]},properties:{id:branch.id,chainId:branch.chainId,title:branch.name,status:branch.status,category:shopCategory(branch,catalog),read:feedbackForBranch(branch).read?1:0,liked:feedbackForBranch(branch).liked?1:0}}]:[])};
+    const center=map.getCenter?.()||location?.latest;
+    const visible=enabled?branches.filter(branch=>(!selected||branch.chainId===selected)&&inAnalysisRange(branch.coordinates,center)&&filters.matches(branch)):[];
+    const data={type:'FeatureCollection',features:visible.filter(branch=>branch.coordinates).map(branch=>{
+      const feedback=feedbackForBranch(branch);
+      return {type:'Feature',id:branch.id,
+      geometry:{type:'Point',coordinates:[branch.coordinates.lng,branch.coordinates.lat]},properties:{id:branch.id,chainId:branch.chainId,title:branch.name,status:branch.status,category:shopCategory(branch,catalog),read:feedback.read?1:0,liked:feedback.liked?1:0}};})};
     const serialized=JSON.stringify(data);if(serialized!==lastPoints){lastPoints=serialized;motion.update(data);}
     toggle.setAttribute('aria-pressed',String(enabled));
     toggle.setAttribute('aria-expanded',String(sheet?.classList.contains('is-open')));
@@ -157,7 +185,7 @@ export function mountChainLayer(map,library,{store,events,location,root,mapDispl
     select.hidden=Boolean(sheet)||!enabled;status.hidden=sheet?false:!enabled;
     status.textContent=loadMessage||places.length+' opgeslagen locaties · '+visible.filter(inRange).length+' vestigingen '+analysisRangeLabel()+''+(branches.length?'':'. Vestigingen worden beschikbaar na de eerste geslaagde import.');
     filters.update();drawList();
-    const nearby=branches.filter(branch=>(!selected||branch.chainId===selected)&&inRange(branch)&&filters.matches(branch));
+    const nearby=focusPending?branches.filter(branch=>(!selected||branch.chainId===selected)&&inRange(branch)&&filters.matches(branch)):[];
     if(focusPending&&nearby.length){
       const point=map.getCenter?.()||location?.latest;
       const nearest=point?[...nearby].sort((a,b)=>distanceMeters(point,a.coordinates)-distanceMeters(point,b.coordinates))[0]:nearby[0];
@@ -166,7 +194,7 @@ export function mountChainLayer(map,library,{store,events,location,root,mapDispl
   };
   const refresh=async()=>{
     const run=++revision;
-    const [all,objects]=await Promise.all([localBranches(store),store.getAll('objects')]);
+    const [all,objects]=await Promise.all([localBranches(store),readObjects()]);
     if(disposed||run!==revision)return;
     const ids=new Set(objects.filter(item=>item.type==='card'&&!item.deletedAt&&!item.archivedAt&&item.status!=='archived').map(item=>item.chainId));
     local=all.filter(branch=>ids.has(branch.chainId)&&branch.coordinates);const merged=new Map(local.map(p=>[p.sourceRef,p]));for(const p of remote)merged.set(p.sourceRef,p);branches=[...merged.values()];
@@ -252,16 +280,25 @@ export function mountChainLayer(map,library,{store,events,location,root,mapDispl
   const off=events?.on('chains.updated',()=>refresh().catch(()=>{}));
   const offCards=events?.on('cards.changed',()=>refresh().catch(()=>{}));
   const offPlaces=['location.created','location.updated','location.deleted'].map(name=>events?.on(name,()=>refresh().catch(()=>{})));
-  map.on('moveend',draw);map.on('moveend',schedule);
+  // An inactive layer has no markers to reposition. When browsing, the
+  // next area updates the source. Only an open list needs immediate reordering.
+  const onMoveEnd = () => {
+    if (boardViewportLocked(map)) return;
+    if (focusPending || sheet?.classList.contains('is-open')) draw();
+    schedule();
+  };
+  map.on('moveend',onMoveEnd);
   listen(window,BOARD_ORDER_EVENT,draw);
   listen(window,ANALYSIS_RANGE_EVENT,()=>{draw();schedule();window.dispatchEvent(new CustomEvent('sharon-chain-filters-changed'));});
   listen(window,'sharon-information-changed',draw);
   listen(window,'sharon-place-feedback-changed',event=>{draw();if(event.detail?.hidden)activePlace();});
   refresh().catch(()=>{status.hidden=false;status.textContent='Lokale winkelgegevens zijn niet beschikbaar.';});
   const getBoards=()=>enabled?candidates().filter(item=>filters.matches(item)):[];
-  return {openMenu,toggleSource,filterItems:candidates,filterCatalog:()=>catalog,refreshFilters(){draw();window.dispatchEvent(new CustomEvent('sharon-chain-filters-changed'));},resetSession(){queryRevision++;request?.abort();request=null;clearTimeout(timer);discoveredBranches.clear();remote=[];browse=discoveryBrowse=new ChainBrowse({useAreaStorage:true,forceRefresh:Date.now()-lastShopReset<5000});lastShopReset=Date.now();browse.onStoredUpdate=()=>{if(!disposed)schedule();};const merged=new Map(local.map(item=>[item.sourceRef,item]));branches=[...merged.values()];loadMessage='';draw();schedule();},getBoards,acceptsBoard(item){return enabled&&(!selected||selected==='@local'&&item.type==='location'||item.chainId===selected||item.data?.chainId===selected)&&filters.matches(item);},allowsLocation(item){return !placeHidden(item);},openBoard(item,navigation){
+  return {refresh,openMenu,toggleSource,filterItems:candidates,filterCatalog:()=>catalog,refreshFilters(){draw();window.dispatchEvent(new CustomEvent('sharon-chain-filters-changed'));},resetSession(){queryRevision++;request?.abort();request=null;clearTimeout(timer);discoveredBranches.clear();remote=[];browse.onStoredUpdate=null;
+    browse=discoveryBrowse=new ChainBrowse({useAreaStorage:true,forceRefresh:Date.now()-lastShopReset<5000,sourceLimit:browse.sourceLimit});
+    lastShopReset=Date.now();browse.onStoredUpdate=storedUpdate;const merged=new Map(local.map(item=>[item.sourceRef,item]));branches=[...merged.values()];loadMessage='';draw();schedule();},getBoards,acceptsBoard(item){return enabled&&(!selected||selected==='@local'&&item.type==='location'||item.chainId===selected||item.data?.chainId===selected)&&filters.matches(item);},allowsLocation(item){return !placeHidden(item);},openBoard(item,navigation){
     if(item.type==='location'){
       closeDeck=openLocationDeck({store,objects:[item],selected:{properties:{id:item.id}},map,location,events,navigation,category:SHOP_CATEGORIES[shopCategory(item,catalog)],onLocation:place=>focus(place.data.coordinates)});
     }else showBranch(item,null,navigation);
-  },closeBoard(){alignment?.destroy();boardRevision++;closeDeck?.();closeDeck=null;activePlace();},handles(event){return enabled&&!disposed&&map.queryRenderedFeatures([[event.point.x-14,event.point.y-14],[event.point.x+14,event.point.y+14]],{layers:[points]}).length>0;},destroy(){motion.destroy();if(!externalFilters)filters.destroy();alignment?.destroy();disposed=true;revision++;queryRevision++;boardRevision++;request?.abort();clearTimeout(timer);popup?.remove();closeDeck?.();off?.();offCards?.();offPlaces.forEach(off=>off?.());listeners.forEach(off=>off());map.off('click',click);map.off('moveend',draw);map.off('moveend',schedule);}};
+  },closeBoard(){alignment?.destroy();boardRevision++;closeDeck?.();closeDeck=null;activePlace();},handles(event){return enabled&&!disposed&&map.queryRenderedFeatures([[event.point.x-14,event.point.y-14],[event.point.x+14,event.point.y+14]],{layers:[points]}).length>0;},destroy(){if(browse.onStoredUpdate===storedUpdate)browse.onStoredUpdate=null;motion.destroy();if(!externalFilters)filters.destroy();alignment?.destroy();disposed=true;revision++;queryRevision++;boardRevision++;request?.abort();clearTimeout(timer);popup?.remove();closeDeck?.();off?.();offCards?.();offPlaces.forEach(off=>off?.());listeners.forEach(off=>off());map.off('click',click);map.off('moveend',onMoveEnd);}};
 }

@@ -1,11 +1,11 @@
-import { moduleIcon } from './ModuleIcons.js?v=0.5.44';
-import { sharonWordmark } from './Brand.js?v=0.5.44';
-import { focusTextField } from './TextInputFocus.js?v=0.5.44';
-import { environmentStyle } from './EnvironmentStyle.js?v=0.5.44';
-import { loadSharonRenderer, createSharonMap } from './SharonMapRuntime.js?v=0.5.44';
+import { moduleIcon } from './ModuleIcons.js?v=0.5.45';
+import { sharonWordmark } from './Brand.js?v=0.5.45';
+import { focusTextField } from './TextInputFocus.js?v=0.5.45';
+import { environmentStyle } from './EnvironmentStyle.js?v=0.5.45';
+import { loadSharonRenderer, createSharonMap } from './SharonMapRuntime.js?v=0.5.45';
 
-import { mountLocationTypeSphere } from './LocationTypeSphere.js?v=0.5.44';
-import { locationType } from '../core/location/LocationTypeRegistry.js?v=0.5.44';
+import { mountLocationTypeSphere } from './LocationTypeSphere.js?v=0.5.45';
+import { locationType } from '../core/location/LocationTypeRegistry.js?v=0.5.45';
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 

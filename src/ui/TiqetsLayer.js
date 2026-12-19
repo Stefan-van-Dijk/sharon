@@ -1,13 +1,14 @@
-import { inBoardViewport, boardViewportLocked, onBoardViewportLock } from './BoardViewport.js?v=0.5.44';
-import { inAnalysisRange, ANALYSIS_RANGE_EVENT } from './AnalysisRange.js?v=0.5.44';
-import { sortBoards } from './BoardOrder.js?v=0.5.44';
-import { fetchTiqetsPlaces } from './TiqetsSource.js?v=0.5.44';
+import { inBoardViewport, boardViewportLocked, onBoardViewportLock } from './BoardViewport.js?v=0.5.45';
+import { inAnalysisRange, ANALYSIS_RANGE_EVENT } from './AnalysisRange.js?v=0.5.45';
+import { createViewportSearch } from './ViewportSearch.js?v=0.5.45';
+import { sortBoards } from './BoardOrder.js?v=0.5.45';
+import { fetchTiqetsPlaces } from './TiqetsSource.js?v=0.5.45';
 
 const EMPTY = {type:'FeatureCollection',features:[]};
 export function mountTiqetsLayer(map, {onOpen, onState = () => {}, fetchPlaces = fetchTiqetsPlaces} = {}) {
   const source = 'sharon-tiqets', layer = 'sharon-tiqets-points';
   const rangeEvents = globalThis.window;
-  let enabled = false, disposed = false, timer, request, features = [];
+  let enabled = false, disposed = false, features = [];
   const ensure = () => {
     if (!map.getSource(source)) map.addSource(source, {type:'geojson',data:EMPTY});
     if (!map.getLayer(layer)) map.addLayer({
@@ -18,32 +19,36 @@ export function mountTiqetsLayer(map, {onOpen, onState = () => {}, fetchPlaces =
   const visible=()=>features.filter(feature=>{const [lng,lat]=feature.geometry.coordinates;return inAnalysisRange({lng,lat},map.getCenter())&&inBoardViewport(map,{lng,lat});});
   const rangeChanged=()=>{if(enabled)map.getSource(source)?.setData({type:'FeatureCollection',features:visible()});};
   rangeEvents?.addEventListener(ANALYSIS_RANGE_EVENT,rangeChanged);
-  const clear = () => { features = []; map.getSource(source)?.setData(EMPTY); };
-  const refresh = async () => {
-    if (!enabled || disposed || boardViewportLocked(map) || !map.isStyleLoaded()) return;
-    request?.abort();
-    if (map.getZoom() < 11) { clear(); onState('zoom'); return; }
-    const controller = new AbortController(); request = controller;
+  const clear = () => {
+    if (!features.length) return;
+    features = [];
+    map.getSource(source)?.setData(EMPTY);
+  };
+  const search = createViewportSearch(map, 450, async (center, signal) => {
     onState('loading');
     try {
-      const data = await fetchPlaces(map.getCenter(), {signal:controller.signal});
-      if (disposed || !enabled || request !== controller || controller.signal.aborted) return;
-      ensure(); features = data.features; map.getSource(source).setData({type:'FeatureCollection',features:visible()});
+      const data = await fetchPlaces(center, {signal});
+      if (signal.aborted) return;
+      ensure();
+      features = data.features;
+      map.getSource(source).setData({type:'FeatureCollection',features:visible()});
       onState(features.length ? 'ready' : 'empty', features.length);
     } catch (error) {
-      if (disposed || !enabled || request !== controller || controller.signal.aborted) return;
+      if (signal.aborted) return;
       clear(); onState(error.code === 503 ? 'unconfigured' : 'error');
-    } finally {
-      if (request === controller) request = null;
     }
+  });
+  let resume = false;
+  const schedule = (immediate = false) => {
+    if (!enabled || disposed) return;
+    if (boardViewportLocked(map)) { resume = true; return; }
+    resume = false;
+    // Offers are live. Never display an earlier offer in a new area.
+    clear();
+    if (map.getZoom() < 11) { search.cancel(); onState('zoom'); return; }
+    search.schedule(map.getCenter(), {immediate});
   };
-  const schedule = () => {
-    clearTimeout(timer);if(boardViewportLocked(map))return;
-    // Remove old data immediately: a failed/moved live request must not leave
-    // an earlier offer visible. Do not store a catalogue or persistent cache.
-    request?.abort(); request = null; clear();
-    if (enabled && !disposed) timer = setTimeout(refresh, 450);
-  };
+  const onMove = () => schedule();
   const click = event => {
     if (!enabled || disposed || !map.getLayer(layer)) return;
     const {x,y} = event.point;
@@ -51,20 +56,26 @@ export function mountTiqetsLayer(map, {onOpen, onState = () => {}, fetchPlaces =
     const chosen = hit && features.find(feature => String(feature.id) === String(hit.id));
     if (chosen) onOpen?.(chosen, sortBoards(features,map.getCenter()));
   };
-  const stopAreaLock=onBoardViewportLock(map,()=>{request?.abort();request=null;clearTimeout(timer);onState(features.length?'ready':'idle',features.length);});
-  map.on('moveend', schedule); map.on('click', click);
+  const stopAreaLock = onBoardViewportLock(map, () => {
+    if (!enabled) return;
+    if (!boardViewportLocked(map)) { if (resume) schedule(); return; }
+    resume = resume || search.busy;
+    search.cancel();
+    onState(features.length ? 'ready' : 'idle', features.length);
+  });
+  map.on('moveend', onMove); map.on('click', click);
   return {
     acceptsBoard(board){return enabled&&features.some(item=>String(item.id)===String(board.id));},
     getBoards(){return enabled?visible():[];},
     handles(event){return enabled&&!disposed&&!!map.getLayer(layer)&&map.queryRenderedFeatures([[event.point.x-12,event.point.y-12],[event.point.x+12,event.point.y+12]],{layers:[layer]}).length>0;},
     setEnabled(value) {
-      enabled = Boolean(value); clearTimeout(timer); request?.abort(); request = null; clear();
-      if (enabled) { ensure(); refresh(); } else onState('idle');
+      enabled = Boolean(value); search.cancel(); clear();
+      if (enabled) { ensure(); schedule(true); } else onState('idle');
     },
     destroy() {
       rangeEvents?.removeEventListener(ANALYSIS_RANGE_EVENT,rangeChanged);
-      stopAreaLock();disposed = true; enabled = false; clearTimeout(timer); request?.abort(); request = null; clear();
-      map.off('moveend', schedule); map.off('click', click);
+      stopAreaLock();disposed = true; enabled = false; search.destroy(); clear();
+      map.off('moveend', onMove); map.off('click', click);
       if (map.getLayer(layer)) map.removeLayer(layer);
       if (map.getSource(source)) map.removeSource(source);
     }

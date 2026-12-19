@@ -6,8 +6,8 @@ export function onBoardViewportLock(map,listener){
   if(!listeners.has(map))listeners.set(map,new Set());listeners.get(map).add(listener);
   return ()=>listeners.get(map)?.delete(listener);
 }
-export function lockBoardViewport(map){
-  if(boardDiscoveryEnabled())return ()=>{};
+export function lockBoardViewport(map, { force = false } = {}){
+  if(!force && boardDiscoveryEnabled())return ()=>{};
   const b=map.getBounds?.();
   const bounds=b?{getWest:()=>b.getWest(),getEast:()=>b.getEast(),getSouth:()=>b.getSouth(),getNorth:()=>b.getNorth()}:null;
   // Capture numbers: a renderer may mutate its bounds object on movement.

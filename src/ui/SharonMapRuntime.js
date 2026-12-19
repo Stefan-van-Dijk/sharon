@@ -1,4 +1,4 @@
-import { compactEnvironmentAttribution } from './EnvironmentAttribution.js?v=0.5.44';
+import { compactEnvironmentAttribution } from './EnvironmentAttribution.js?v=0.5.45';
 /**
  * Shared renderer bootstrap for Omgeving and Locaties.
  * Both screens must use the same MapLibre module, stylesheet, worker and
@@ -8,10 +8,22 @@ export const MAPLIBRE_JS = 'https://unpkg.com/maplibre-gl@6.11.2/dist/maplibre-g
 export const MAPLIBRE_CSS = 'https://unpkg.com/maplibre-gl@6.11.2/dist/maplibre-gl.css';
 export const MAPLIBRE_WORKER = 'https://unpkg.com/maplibre-gl@6.11.2/dist/maplibre-gl-worker.mjs';
 
+// Warm the HTTP cache, not the module registry. Failed speculative imports (even
+// <link rel=preload> errors) can otherwise poison the first real map open.
+export function preloadSharonRenderer(doc = document, client = navigator, fetcher = fetch) {
+  if (doc.hidden || client.onLine === false || client.connection?.saveData) return;
+  for (const url of [MAPLIBRE_JS, new URL('maplibre-gl-shared.mjs', MAPLIBRE_JS).href, MAPLIBRE_CSS]) {
+    fetcher(url, { credentials: 'omit', referrerPolicy: 'no-referrer', priority: 'low', cache: 'force-cache' })
+      .then(response => response.ok && response.arrayBuffer())
+      .catch(() => {}); // Opening a map will retry normally.
+  }
+}
+
 export function ensureRendererStyle(doc = document) {
   if (doc.querySelector('[data-sharon-maplibre-css]')) return;
   const link = doc.createElement('link');
   link.rel = 'stylesheet';
+  link.crossOrigin = 'anonymous';
   link.href = MAPLIBRE_CSS;
   link.dataset.sharonMaplibreCss = 'true';
   doc.head.append(link);

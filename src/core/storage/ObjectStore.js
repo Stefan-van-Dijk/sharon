@@ -1,4 +1,4 @@
-import {agendaLinksKey,objectRelationChanges} from './ObjectRelations.js?v=0.5.44';
+import {agendaLinksKey,objectRelationChanges} from './ObjectRelations.js?v=0.5.45';
 
 const DB_NAME = 'sharon';
 const DB_VERSION = 1;
@@ -328,6 +328,10 @@ export class ObjectStore {
 
   async delete(storeName, key) {
     return this.#write(storeName, table => table.delete(key));
+  }
+
+  async getLocations() {
+    return requestResult(this.#store('objects').index('type').getAll('location'));
   }
 
   async getAll(storeName) {

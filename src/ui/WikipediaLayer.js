@@ -1,10 +1,11 @@
-import { registerMapCategoryIcons } from '../core/chains/ChainCategories.js?v=0.5.44';
-import { inBoardViewport, boardViewportLocked, onBoardViewportLock } from './BoardViewport.js?v=0.5.44';
-import { inAnalysisRange, analysisFetchRadius, ANALYSIS_RANGE_EVENT } from './AnalysisRange.js?v=0.5.44';
-import { sortBoards, boardOrderMode } from './BoardOrder.js?v=0.5.44';
-import { informationFeedback } from '../core/information/InformationFeedbackService.js?v=0.5.44';
-import { wikipediaReference, informationRank, distanceMeters } from '../core/information/InformationItem.js?v=0.5.44';
-import { environmentIdForPoint } from '../core/location/EnvironmentIdentifier.js?v=0.5.44';
+import { registerMapCategoryIcons } from '../core/chains/ChainCategories.js?v=0.5.45';
+import { inBoardViewport, boardViewportLocked, onBoardViewportLock } from './BoardViewport.js?v=0.5.45';
+import { createViewportSearch } from './ViewportSearch.js?v=0.5.45';
+import { analysisRange, inAnalysisRange, analysisFetchRadius, ANALYSIS_RANGE_EVENT } from './AnalysisRange.js?v=0.5.45';
+import { sortBoards, boardOrderMode } from './BoardOrder.js?v=0.5.45';
+import { informationFeedback } from '../core/information/InformationFeedbackService.js?v=0.5.45';
+import { wikipediaReference, informationRank, distanceMeters } from '../core/information/InformationItem.js?v=0.5.45';
+import { environmentIdForPoint } from '../core/location/EnvironmentIdentifier.js?v=0.5.45';
 const EMPTY = { type: 'FeatureCollection', features: [] };
 const discoveryMemory=new Map();
 export function wikiFeatures(pages = []) {
@@ -36,7 +37,7 @@ export async function fetchWikipediaPlaces(center, { language = 'nl', signal, fe
 }
 export function mountWikipediaLayer(map, library, { language = 'nl', mapDisplay = {}, onOpen = null, onLoadState = null } = {}) {
   const sourceId = 'sharon-wikipedia', layerId = 'sharon-wikipedia-points';
-  let enabled = false, disposed = false, request = null, timeout = null, popup = null, waitingForStyle = false;
+  let enabled = false, disposed = false, popup = null;
   let currentFeatures = [];
   if(!discoveryMemory.has(language))discoveryMemory.set(language,{features:new Map(),areas:[]});
   const {features:knownFeatures,areas:discoveredAreas}=discoveryMemory.get(language);
@@ -73,45 +74,56 @@ export function mountWikipediaLayer(map, library, { language = 'nl', mapDisplay 
     }
     window.dispatchEvent(new CustomEvent('sharon-wiki-counts-changed',{detail:{groups,total:features.length}}));
   };
-  const acceptsBoard=feature=>{
-    if(!enabled)return false;
-      const state = feedback(String(feature.properties?.wikidata || feature.id));
-      if (!filters.length && !categoryFilters.length) return !state.hidden;
-      const statusMatch = filters.some(filter => filter === 'hidden' ? !!state.hidden : filter === 'unread' ? !state.read && !state.hidden : filter === 'read' ? !!state.read && !state.hidden : filter === 'liked' ? !!state.liked && !state.hidden : filter === 'disliked' ? !!state.disliked && !state.hidden : false);
-      const categoryMatch = !state.hidden && categoryFilters.some(group => categoriesFor(feature).includes(group));
-      return statusMatch || categoryMatch;
+  const acceptsBoard = feature => matches(feature, feedback(String(feature.properties?.wikidata || feature.id)));
+  const matches = (feature, state) => {
+    if (!enabled) return false;
+    if (!filters.length && !categoryFilters.length) return !state.hidden;
+    const statusMatch = filters.some(filter => filter === 'hidden' ? !!state.hidden : filter === 'unread' ? !state.read && !state.hidden : filter === 'read' ? !!state.read && !state.hidden : filter === 'liked' ? !!state.liked && !state.hidden : filter === 'disliked' ? !!state.disliked && !state.hidden : false);
+    const categoryMatch = !state.hidden && categoryFilters.some(group => categoriesFor(feature).includes(group));
+    return statusMatch || categoryMatch;
   };
   let lastData='';
   const redraw = () => {
-    let features = [...knownFeatures.values()].filter(feature => {
-      const [lng,lat]=feature.geometry.coordinates;
-      if(!enabled||!inAnalysisRange({lng,lat},map.getCenter()))return false;
-      return acceptsBoard(feature);
-    }).map(feature => {
-      const state = feedback(String(feature.properties?.wikidata || feature.id));
-      return {...feature, properties:{...feature.properties, category:categoriesFor(feature)[0], read:state.read ? 1 : 0, liked:state.liked ? 1 : 0}};
-    });
+    if (!enabled) return;
     const center = map.getCenter();
+    let features = [];
+    for (const feature of knownFeatures.values()) {
+      const [lng, lat] = feature.geometry.coordinates;
+      if (!inAnalysisRange({lng,lat}, center)) continue;
+      const state = feedback(String(feature.properties?.wikidata || feature.id));
+      if (!matches(feature, state)) continue;
+      features.push({...feature, properties:{...feature.properties, category:categoriesFor(feature)[0], read:state.read ? 1 : 0, liked:state.liked ? 1 : 0}});
+    }
     const information = informationFeedback();
     const score = feature => {
       const [lng,lat] = feature.geometry.coordinates;
       return informationRank(information?.summary(wikipediaReference(feature)), distanceMeters(center,{lat,lng}),sortMode);
     };
     if (sortMode === 'relevant' || sortMode === 'popular') features = features.filter(feature => score(feature) !== -Infinity);
-    features = sortBoards(features, center, sortMode);
-    currentFeatures = features.filter(feature=>{const [lng,lat]=feature.geometry.coordinates;return inBoardViewport(map,{lng,lat});});
+    // A map pan changes board order, not the contents of the GeoJSON source.
+    // Sort only the visible boards on selection.
+    currentFeatures = features;
     const data={type:'FeatureCollection',features},serialized=JSON.stringify(data);
     if(serialized!==lastData){lastData=serialized;map.getSource(sourceId)?.setData(data);}
     reportCounts();
   };
   const pulse = () => {
-    if (disposed || !enabled) return;
+    if (disposed || !enabled || !activeId) return;
     const t = (performance.now() % 2200) / 2200;
     if (map.getLayer(activeLayer)) {
       map.setPaintProperty(activeLayer, 'circle-radius', 9 + t * 13);
       map.setPaintProperty(activeLayer, 'circle-opacity', .22 * (1-t));
     }
     pulseFrame = requestAnimationFrame(pulse);
+  };
+  const setActive = feature => {
+    const id = feature ? String(feature.properties?.wikidata || feature.id || '') : null;
+    if (activeId === id) return;
+    activeId = id;
+    if (map.getLayer(activeLayer)) map.setFilter(activeLayer, ['==', ['get','wikidata'], activeId || '__none__']);
+    if (pulseFrame !== null) cancelAnimationFrame(pulseFrame);
+    const animate = enabled && activeId && !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    pulseFrame = animate ? requestAnimationFrame(pulse) : null;
   };
   const ensure = () => {
     if (!map.getSource(sourceId)) map.addSource(sourceId, { type: 'geojson', data: EMPTY, cluster:Boolean(mapDisplay.clusterPoints), clusterRadius:38, clusterMaxZoom:15 });
@@ -130,41 +142,70 @@ export function mountWikipediaLayer(map, library, { language = 'nl', mapDisplay 
     }
     if(!map.getLayer(sourceId+'-names'))map.addLayer({id:sourceId+'-names',type:'symbol',source:sourceId,filter:['!', ['has','point_count']],minzoom:16,layout:{visibility:mapDisplay.showNames?'visible':'none','text-field':['get','title'],'text-size':Math.max(10,Math.min(20,Number(mapDisplay.nameSize)||12)),'text-offset':[0,1.2],'text-optional':true},paint:{'text-color':'#263c56','text-halo-color':'#fff','text-halo-width':1}});
   };
-  const clear = () => { currentFeatures = []; lastData=''; activeId = null; map.getSource(sourceId)?.setData(EMPTY); };
-  const reportLoad = state => { if (typeof onLoadState === 'function') onLoadState(state); };
-  const refresh = async () => {
-    if (!enabled || disposed || boardViewportLocked(map)) return;
-    // A move may finish while tiles or sources are still loading. Do not lose
-    // the latest search when MapLibre temporarily reports an unready style.
-    if (!map.isStyleLoaded()) { waitingForStyle = true; return; }
-    waitingForStyle = false;
-    const center = map.getCenter();
-    const radius=analysisFetchRadius(),bounds=map.getBounds?.();
-    const covered=discoveredAreas.some(area=>area.radius>=radius&&(
-      (Math.abs(center.lat-area.center.lat)<0.000001&&Math.abs(center.lng-area.center.lng)<0.000001)||
-      (!area.truncated&&bounds&&[[bounds.getWest(),bounds.getSouth()],[bounds.getEast(),bounds.getSouth()],[bounds.getWest(),bounds.getNorth()],[bounds.getEast(),bounds.getNorth()]].every(([lng,lat])=>distanceMeters(area.center,{lng,lat})<=area.radius))));
-    if (covered) { ensure();redraw();reportLoad('idle');return; }
-    request?.abort(); const controller = new AbortController(); request = controller;
+  const clear = () => { currentFeatures = []; lastData=''; setActive(null); map.getSource(sourceId)?.setData(EMPTY); };
+  let lastState;
+  const reportLoad = state => {
+    if (lastState === state) return;
+    lastState = state;
+    onLoadState?.(state);
+  };
+  const search = createViewportSearch(map, 120, async (center, signal) => {
+    const radius = analysisFetchRadius();
     reportLoad('loading');
     try {
-      const data = await fetchWikipediaPlaces(center, { language, signal: controller.signal });
-      if (enabled && !disposed && request === controller) { ensure(); data.features.forEach(f => knownFeatures.set(String(f.id), f)); redraw();discoveredAreas.push({center:{...center},radius,truncated:data.truncated===true});
-        informationFeedback()?.load(data.features.map(wikipediaReference)).catch(() => {}); }
-    } catch (error) { if (error.name !== 'AbortError') { console.warn('Wikipedia-laag:', error.message); if (request === controller) reportLoad('error'); } }
-    finally { if (request === controller) { request = null; if (enabled && !disposed && !controller.signal.aborted) reportLoad('idle'); } }
+      const data = await fetchWikipediaPlaces(center, { language, signal });
+      if (signal.aborted) return;
+      ensure();
+      data.features.forEach(f => knownFeatures.set(String(f.id), f));
+      discoveredAreas.push({center, radius, truncated: data.truncated === true});
+      if (data.features.length) {
+        redraw();
+        informationFeedback()?.load(data.features.map(wikipediaReference)).catch(() => {});
+      }
+    } catch (error) {
+      if (!signal.aborted) { console.warn('Wikipedia-laag:', error.message); reportLoad('error'); }
+    } finally {
+      if (!signal.aborted) reportLoad('idle');
+    }
+  });
+  const schedule = () => {
+    if (!enabled || disposed || boardViewportLocked(map)) return;
+    const center = map.getCenter(), radius = analysisFetchRadius(), bounds = map.getBounds?.();
+    const corners = bounds && [
+      {lng:bounds.getWest(), lat:bounds.getSouth()}, {lng:bounds.getEast(), lat:bounds.getSouth()},
+      {lng:bounds.getWest(), lat:bounds.getNorth()}, {lng:bounds.getEast(), lat:bounds.getNorth()}
+    ];
+    // Small pans usually stay inside the most recently discovered area.
+    for (let i = discoveredAreas.length - 1; i >= 0; i--) {
+      const area = discoveredAreas[i];
+      if (area.radius < radius) continue;
+      const sameCenter = Math.abs(center.lat-area.center.lat)<0.000001 && Math.abs(center.lng-area.center.lng)<0.000001;
+      if (sameCenter || (!area.truncated && corners?.every(point => distanceMeters(area.center,point) <= area.radius))) {
+        search.cancel();
+        reportLoad('idle');
+        return;
+      }
+    }
+    search.schedule(center, {radius});
   };
-  const schedule = () => { clearTimeout(timeout); if (enabled&&!boardViewportLocked(map)) {redraw();timeout = setTimeout(refresh, 120);} };
-  const onIdle = () => { if (waitingForStyle && enabled && !disposed) schedule(); };
+  const onMove = () => {
+    if (!enabled || boardViewportLocked(map)) return;
+    if (!analysisRange().unlimited || sortMode === 'relevant' || sortMode === 'popular') redraw();
+    schedule();
+  };
   const click = event => {
     if (!enabled || !map.getLayer(layerId)) return;
     const point = event.point;
     const feature = map.queryRenderedFeatures([[point.x - 14, point.y - 14], [point.x + 14, point.y + 14]], { layers: [layerId] })[0];
     if (!feature) return;
     if (typeof onOpen === 'function') {
-      const chosen = currentFeatures.find(item => item.id === feature.id) || feature;
-      activeId = String(chosen.id);
-      map.setFilter(activeLayer, ['==', ['get','wikidata'], String(chosen.properties.wikidata)]);
-      onOpen(chosen, currentFeatures);
+      const visible = currentFeatures.filter(item => {
+        const [lng, lat] = item.geometry.coordinates;
+        return inBoardViewport(map, {lng, lat});
+      });
+      const chosen = visible.find(item => item.id === feature.id) || feature;
+      setActive(chosen);
+      onOpen(chosen, sortBoards(visible, map.getCenter(), sortMode));
       return;
     }
     popup?.remove(); const node = document.createElement('article');
@@ -191,17 +232,61 @@ export function mountWikipediaLayer(map, library, { language = 'nl', mapDisplay 
   };
   window.addEventListener('sharon-wiki-feedback-changed',onFeedbackChanged);
   window.addEventListener('sharon-information-changed',onFeedbackChanged);
-  const stopAreaLock=onBoardViewportLock(map,()=>{if(!boardViewportLocked(map)){schedule();return;}request?.abort();request=null;clearTimeout(timeout);reportLoad('idle');});
+  const stopAreaLock=onBoardViewportLock(map,()=>{if(!boardViewportLocked(map)){onMove();return;}search.cancel();reportLoad('idle');});
   const rangeChanged=()=>{redraw();schedule();};
   window.addEventListener(ANALYSIS_RANGE_EVENT,rangeChanged);
-  map.on('moveend', schedule); map.on('idle', onIdle); map.on('click', click);
+  map.on('moveend', onMove); map.on('click', click);
   const enter = () => { map.getCanvas().style.cursor = 'pointer'; };
   const leave = () => { map.getCanvas().style.cursor = ''; };
   map.on('mouseenter', layerId, enter); map.on('mouseleave', layerId, leave);
-  return { resetSession() { request?.abort(); request=null; clearTimeout(timeout); knownFeatures.clear(); discoveredAreas.length=0; clear(); if (enabled) { redraw(); schedule(); } else reportCounts(); }, acceptsBoard,getBoards(){return enabled?[...knownFeatures.values()].filter(acceptsBoard):[];}, handles(event){return enabled&&!!map.getLayer(layerId)&&map.queryRenderedFeatures([[event.point.x-14,event.point.y-14],[event.point.x+14,event.point.y+14]],{layers:[layerId]}).length>0;}, setSort(value) { sortMode = ['discover','nearby','relevant','popular'].includes(value) ? value : 'discover'; if (enabled) redraw(); }, setFilters(values, categories = []) { filters = values || []; categoryFilters = categories; redraw(); }, setActive(feature) {
-    activeId = feature ? String(feature.properties?.wikidata || feature.id || '') : null;
-    if (map.getLayer(activeLayer)) map.setFilter(activeLayer, ['==', ['get','wikidata'], activeId || '__none__']);
-  }, setEnabled(value) { enabled = Boolean(value); waitingForStyle = false; request?.abort(); request = null; reportLoad('idle'); clearTimeout(timeout);
-      if (enabled) { ensure(); redraw(); schedule(); if (!pulseFrame) pulseFrame = requestAnimationFrame(pulse); } else { clear(); reportCounts(); popup?.remove(); cancelAnimationFrame(pulseFrame); pulseFrame = null; } },
-    destroy() { stopAreaLock();window.removeEventListener(ANALYSIS_RANGE_EVENT,rangeChanged); window.removeEventListener('sharon-information-changed',onFeedbackChanged); window.removeEventListener('sharon-wiki-feedback-changed',onFeedbackChanged); cancelAnimationFrame(pulseFrame); pulseFrame = null; disposed = true; enabled = false; request?.abort(); request = null; reportLoad('idle'); clearTimeout(timeout); popup?.remove(); map.off('moveend', schedule); map.off('idle', onIdle); map.off('click', click); map.off('mouseenter', layerId, enter); map.off('mouseleave', layerId, leave); } };
+  return {
+    resetSession() {
+      search.cancel();
+      reportLoad('idle');
+      knownFeatures.clear();
+      discoveredAreas.length = 0;
+      clear();
+      reportCounts();
+      if (enabled) schedule();
+    },
+    acceptsBoard, setActive,
+    getBoards() { return enabled ? [...knownFeatures.values()].filter(acceptsBoard) : []; },
+    handles(event) {
+      if (!enabled || !map.getLayer(layerId)) return false;
+      const {x,y} = event.point;
+      return map.queryRenderedFeatures([[x-14,y-14],[x+14,y+14]],{layers:[layerId]}).length > 0;
+    },
+    setSort(value) {
+      sortMode = ['discover','nearby','relevant','popular'].includes(value) ? value : 'discover';
+      if (enabled) redraw();
+    },
+    setFilters(values, categories = []) {
+      filters = values || [];
+      categoryFilters = categories;
+      redraw();
+    },
+    setEnabled(value) {
+      enabled = Boolean(value);
+      search.cancel();
+      reportLoad('idle');
+      if (enabled) { ensure(); redraw(); schedule(); }
+      else { clear(); reportCounts(); popup?.remove(); }
+    },
+    destroy() {
+      stopAreaLock();
+      window.removeEventListener(ANALYSIS_RANGE_EVENT,rangeChanged);
+      window.removeEventListener('sharon-information-changed',onFeedbackChanged);
+      window.removeEventListener('sharon-wiki-feedback-changed',onFeedbackChanged);
+      if (pulseFrame !== null) cancelAnimationFrame(pulseFrame);
+      disposed = true;
+      enabled = false;
+      search.destroy();
+      reportLoad('idle');
+      popup?.remove();
+      map.off('moveend', onMove);
+      map.off('click', click);
+      map.off('mouseenter', layerId, enter);
+      map.off('mouseleave', layerId, leave);
+    }
+  };
 }

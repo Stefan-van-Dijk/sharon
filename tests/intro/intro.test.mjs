@@ -100,3 +100,26 @@ test('Volledig herstel houdt lokale items en voorkeuren uit de back-up', async t
   assert(app.document.querySelector('[data-module="notes"]'));
   assert.deepEqual(app.errors,[]);
 });
+
+test('Terugkeer toont de begroeting en het logo samen binnen één seconde', async t => {
+  const app = await appHarness();
+  t.after(() => app.close());
+  const {runReturningIntro} = await app.load('./src/ui/Boot.js');
+  const {window, document} = app;
+  const brand = document.querySelector('[data-brand-motion]');
+  let wait = 0;
+  window.setTimeout = (resolve, ms) => { wait += ms; queueMicrotask(resolve); };
+  window.requestAnimationFrame = callback => callback();
+  window.matchMedia = () => ({matches:false});
+  await runReturningIntro(document, window.performance.now(), 'Stefan');
+  assert.equal(document.querySelector('.sharon-welcome').textContent, 'Welkom Stefan');
+  assert.ok(brand.classList.contains('is-final'));
+  assert.ok(wait < 1000, 'geen opeenvolgende wachttijden voor logo en begroeting');
+
+  wait = 0;
+  brand.classList.remove('is-final');
+  window.matchMedia = () => ({matches:true});
+  await runReturningIntro(document, window.performance.now(), 'Stefan');
+  assert.equal(wait, 0);
+  assert.ok(brand.classList.contains('is-final'));
+});
