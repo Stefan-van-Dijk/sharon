@@ -33,7 +33,7 @@ export function mountChainLayer(map,library,{store,readObjects=()=>store.getAll(
   // The tile, device and shared register can use different ID12s for the
   // same OSM object. Keep one point and one animation throughout promotion.
   const markerIds=new Map();
-  let linked=new Set(),tileFrame=null;
+  let linked=new Set(),tileFrame=null,tileTimer=null;
   const rebuildBranches=()=>{
     const merged=new Map(previews.map(item=>[item.sourceRef,item]));
     for(const item of local)merged.set(item.sourceRef,item);
@@ -67,7 +67,7 @@ export function mountChainLayer(map,library,{store,readObjects=()=>store.getAll(
   };
   const filters=externalFilters||mountChainFilters(root,{getItems:candidates,getCatalog:()=>catalog,onChange:()=>{draw();window.dispatchEvent(new CustomEvent('sharon-chain-filters-changed'));}});
   const paintOptions=()=>{select.replaceChildren(new Option('Alle bekende locaties',''));select.append(new Option('Opgeslagen locaties','@local'));for(const chain of catalog)select.append(new Option(chain.name,chain.id));select.value=selected;};
-  const loadArea=async()=>{
+  const loadArea=async(networkDelayMs)=>{
 
     if(disposed||boardViewportLocked(map)||!canBrowse||!enabled||selected==='@local')return;
     const viewport=map.getBounds(),visibleBounds=[viewport.getWest(),viewport.getSouth(),viewport.getEast(),viewport.getNorth()];
@@ -99,7 +99,7 @@ export function mountChainLayer(map,library,{store,readObjects=()=>store.getAll(
       if(area.loaded===1)flush();
       else if(frame===null)frame=requestAnimationFrame(flush);
     };
-    try{await browse.progressiveArea(bounds,selected,signal,progress,80);}
+    try{await browse.progressiveArea(bounds,selected,signal,progress,networkDelayMs);}
     catch(error){
       if(disposed||run!==queryRevision||signal.aborted)return;
       if(latest)applyArea(latest);latest=null;
@@ -112,12 +112,18 @@ export function mountChainLayer(map,library,{store,readObjects=()=>store.getAll(
   };
   const storedUpdate=()=>{if(!disposed)schedule();};
   browse.onStoredUpdate=storedUpdate;
-  const schedule=()=>{
-    clearTimeout(timer);
+  const schedule=(afterMove=false)=>{
+    clearTimeout(timer);clearTimeout(tileTimer);
     if(disposed||boardViewportLocked(map)||!enabled||!canBrowse)return;
     if(request&&request.shopSelection!==selected){queryRevision++;request.abort();request=null;loadMessage='';}
-    queueTiles();
-    if(selected!=='@local')timer=setTimeout(loadArea,0);
+    if(selected==='@local')return;
+    // On activation let IndexedDB and the first storage read start before a
+    // dense tile triggers marker animation. Never wait for the remote reply.
+    // Keep the existing debounce after a pan or zoom.
+    const preview=!selected&&map.querySourceFeatures&&map.getZoom()>=14;
+    timer=setTimeout(()=>loadArea(preview&&!afterMove?0:80),0);
+    if(preview&&!afterMove)tileTimer=setTimeout(queueTiles,32);
+    else queueTiles();
   };
   listeners.push(onBoardViewportLock(map,()=>{if(!boardViewportLocked(map)){schedule();return;}queryRevision++;request?.abort();request=null;clearTimeout(timer);}));
   const listen=(node,name,fn,options)=>{node?.addEventListener(name,fn,options);listeners.push(()=>node?.removeEventListener(name,fn,options));};
@@ -327,11 +333,11 @@ export function mountChainLayer(map,library,{store,readObjects=()=>store.getAll(
   const onMoveEnd = () => {
     if (boardViewportLocked(map)) return;
     if (focusPending || sheet?.classList.contains('is-open')) draw();
-    schedule();
+    schedule(true);
   };
   map.on('moveend',onMoveEnd);
   map.on('sourcedata',onTileData);
-  listeners.push(()=>{map.off('sourcedata',onTileData);if(tileFrame!==null)cancelAnimationFrame(tileFrame);});
+  listeners.push(()=>{map.off('sourcedata',onTileData);clearTimeout(tileTimer);if(tileFrame!==null)cancelAnimationFrame(tileFrame);});
   listen(window,BOARD_ORDER_EVENT,draw);
   listen(window,ANALYSIS_RANGE_EVENT,()=>{draw();schedule();window.dispatchEvent(new CustomEvent('sharon-chain-filters-changed'));});
   listen(window,'sharon-information-changed',draw);
