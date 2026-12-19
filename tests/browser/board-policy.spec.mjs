@@ -518,3 +518,97 @@ test('Home offers bare board and management icons, configurable modules and the 
  await manage.click();await page.getByRole('button',{name:'Onderdelen ordenen'}).click();for(const name of ['Omgeving','Locaties','Kaarten','Notities & lijsten']){await page.getByRole('switch',{name,exact:true}).click();await expect(page.getByRole('switch',{name,exact:true})).toHaveAttribute('aria-checked','false');}
  await page.locator('[data-brand-control]').click();await expect(page.locator('.module-list [data-module]')).toHaveCount(0);await page.locator('[data-home-invitation]').click();await expect(page.getByRole('button',{name:'Onderdelen ordenen'})).toBeVisible();
 });
+
+test('Omgeving keeps a working map on a short return and refreshes local places before remote tiles', async ({page}) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  // Local renderer and a deliberately stalled basemap. No external traffic.
+  let finishTiles;
+  const tiles = new Promise(resolve => { finishTiles = resolve; });
+  await page.route('**/*', async route => {
+    const url = new URL(route.request().url());
+    if (url.pathname === '/src/ui/SharonMapRuntime.js') {
+      const runtime = readFileSync('_site/src/ui/SharonMapRuntime.js', 'utf8')
+        .replace(/https:\/\/unpkg.com\/maplibre-gl@[^/]+\/dist\/maplibre-gl(-worker)?\.mjs/g, base + '/maplibre-test$1.mjs');
+      return route.fulfill({ contentType:'text/javascript', body:runtime });
+    }
+    if (url.pathname === '/maplibre-test.mjs') {
+      // Observe the real renderer without changing the app's public interface.
+      return route.fulfill({contentType:'text/javascript', body:`
+        export * from '/maplibre-actual.mjs';
+        import {Map as Renderer} from '/maplibre-actual.mjs';
+        export class Map extends Renderer {
+          constructor(options) { super(options); window.testMap = this; }
+        }`});
+    }
+    if (url.pathname === '/maplibre-actual.mjs') return route.fulfill({
+      contentType:'text/javascript',path:resolve('node_modules/maplibre-gl/dist/maplibre-gl.mjs')
+    });
+    if (url.origin === base) return route.continue();
+    if (url.pathname.endsWith('/maplibre-gl.css')) return route.fulfill({
+      contentType:'text/css',path:resolve('node_modules/maplibre-gl/dist/maplibre-gl.css')
+    });
+    if (url.hostname === 'tiles.openfreemap.org') {
+      const headers = {'access-control-allow-origin':'*'};
+      if (url.pathname === '/planet') {
+        await tiles;
+        return route.fulfill({headers,json:{tilejson:'2.2.0',tiles:['https://tiles.openfreemap.org/{z}/{x}/{y}.pbf'],minzoom:0,maxzoom:14}});
+      }
+      return route.fulfill({status:204,headers});
+    }
+    return route.abort();
+  });
+  await page.goto(base + '/fixture.html');
+  await page.addStyleTag({content:appStyles});
+  await page.evaluate(async version => {
+    const {createApp} = await import('/src/app.js?v=' + version);
+    const {createShell} = await import('/src/ui/Shell.js?v=' + version);
+    const {services} = await createApp();
+    document.body.innerHTML = '<div id="app"></div>';
+    window.store = services.store;
+    await store.setMeta('environment-camera:v1', {lat:52.373,lng:4.892,zoom:14});
+    window.place = {id:'TestPlace001',type:'location',data:{name:'Voor',coordinates:{lat:52.373,lng:4.892}}};
+    await store.put('objects',place);
+    createShell(document.querySelector('#app'), services);
+  },version);
+  const open = page.locator('.module-list [data-module="environment"]');
+  const back = page.locator('[data-brand-control]');
+  const names = () => page.evaluate(async () =>
+    (await window.testMap?.getSource('sharon-objects')?.getData())?.features.map(f => f.properties.title));
+  await open.tap();
+  try {
+    await expect.poll(names).toEqual(['Voor']);
+  } finally { finishTiles(); }
+  await expect.poll(() => page.evaluate(() => window.testMap.loaded())).toBe(true);
+  await page.evaluate(() => {
+    window.firstMap = window.testMap;
+    firstMap.jumpTo({center:[4.893,52.374],zoom:15});
+  });
+  await back.tap();
+  await expect(open).toBeVisible();
+  await expect(page.locator('.environment-view')).toHaveCount(0);
+  await expect(page.locator('[data-map-position]')).toHaveCount(0);
+  await page.evaluate(async () => {
+    place.data.name = 'Na';
+    await store.put('objects',place);
+  });
+  await open.tap();
+  await expect(page.locator('.environment-view canvas.maplibregl-canvas')).toBeVisible();
+  await expect.poll(names).toEqual(['Na']);
+  await expect.poll(() => page.evaluate(() => window.testMap
+    .queryRenderedFeatures({layers:['sharon-points']}).some(f => f.properties.title === 'Na'))).toBe(true);
+  expect(await page.evaluate(() => window.testMap === window.firstMap)).toBe(true);
+  expect(await page.evaluate(() => window.testMap.getZoom())).toBeCloseTo(15);
+  await expect(page.locator('[data-header-actions] button')).toHaveCount(2);
+  await page.locator('[data-map-scale]').tap();
+  await expect.poll(() => page.evaluate(() => window.testMap.getZoom())).not.toBeCloseTo(15);
+  await back.tap();
+  await expect(open).toBeVisible();
+  await page.evaluate(() => {
+    window.released = false;
+    firstMap.on('remove', () => { window.released = true; });
+    window.dispatchEvent(new Event('pagehide'));
+  });
+  await expect.poll(() => page.evaluate(() => window.released)).toBe(true);
+  expect(errors).toEqual([]);
+});

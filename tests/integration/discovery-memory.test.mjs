@@ -7,7 +7,7 @@ const spec=path=>'./src/'+path+'?v='+version;
 function fakeMap(){
  let center={lat:48.857,lng:2.35},styleLoaded=true;const sources=new Map(),layers=new Map(),handlers=new Map();
  return {sources,move(point){center=point;for(const fn of handlers.get('moveend')||[])fn();},
-  emit(name){for(const fn of handlers.get(name)||[])fn();},setStyleLoaded(value){styleLoaded=value;},
+  emit(name,event){for(const fn of handlers.get(name)||[])fn(event);},setStyleLoaded(value){styleLoaded=value;},
   getCenter:()=>({...center}),getZoom:()=>8,isStyleLoaded:()=>styleLoaded,
   getBounds:()=>({getWest:()=>center.lng-.005,getEast:()=>center.lng+.005,getSouth:()=>center.lat-.005,getNorth:()=>center.lat+.005}),
   addSource(id,options){sources.set(id,{data:options.data,setData(data){this.data=data;}});},getSource:id=>sources.get(id),
@@ -90,4 +90,42 @@ test('Wikipedia refreshes a limited result set after a small map move and still 
   unlock=lockBoardViewport(map);map.move({lat:52.5,lng:13.4});await turn();assert.equal(calls,2,'fixed deck pauses discovery');
   unlock();unlock=null;map.move({lat:52.5,lng:13.4});await until(()=>calls===3);
  }finally{unlock?.();layer?.destroy();app.close();}
+});
+
+test('Wikipedia reuses the map source on a covered pan and discards late results after returning', async t => {
+  const app = await appHarness(), map = fakeMap(), requests = [], opened = [];
+  let layer;
+  t.after(() => { layer?.destroy(); app.close(); });
+  const reply = pages => ({ok:true, json:async () => ({query:{pages}})});
+  const page = (id,lat) => ({pageid:id,title:'Plek '+id,pageprops:{wikibase_item:'Q'+id},coordinates:[{lat,lon:2.35}]});
+  app.window.fetch = (_, {signal}) => new Promise(resolve => requests.push({signal, resolve}));
+  const {mountWikipediaLayer} = await app.load(spec('ui/WikipediaLayer.js'));
+  layer = mountWikipediaLayer(map, {}, {onOpen:(_, boards) => opened.push(...boards)});
+  layer.setEnabled(true);
+  await until(() => requests.length === 1);
+  requests[0].resolve(reply([page(1,48.856), page(2,48.86), page(3,48.8521)]));
+  const source = map.getSource('sharon-wikipedia');
+  await until(() => source.data.features.length === 3);
+  const writes = t.mock.method(source,'setData');
+  const storage = t.mock.method(app.window.Storage.prototype,'getItem');
+  map.move({lat:48.859,lng:2.35});
+  await turn();
+  assert.equal(requests.length, 1);
+  assert.equal(writes.mock.callCount(), 0, 'panning should not rebuild unchanged GeoJSON');
+  assert.equal(storage.mock.calls.filter(call => call.arguments[0].startsWith('sharon.wiki.feedback.')).length, 0);
+  map.queryRenderedFeatures = () => [source.data.features[1]];
+  map.emit('click', {point:{x:1,y:1}});
+  assert.deepEqual(opened.map(item => item.id), ['Q2','Q1'], 'sort the visible items using the new centre');
+  layer.setActive(null);
+  map.move({lat:52.5,lng:13.4});
+  await until(() => requests.length === 2);
+  map.move({lat:52.5,lng:13.4});
+  await turn();
+  assert.equal(requests.length, 2, 'same centre shares the in-flight request');
+  map.move({lat:48.857,lng:2.35});
+  assert.equal(requests[1].signal.aborted, true);
+  requests[1].resolve(reply([page(4,52.5)]));
+  await turn();
+  assert.equal(layer.getBoards().length, 3, 'late results cannot change session discoveries');
+  assert.equal(writes.mock.callCount(), 0);
 });

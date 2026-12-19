@@ -1,17 +1,37 @@
-import {ShopAreaCache} from './ShopAreaCache.js?v=0.5.44';
-import {EnvironmentShopCache} from './EnvironmentShopCache.js?v=0.5.44';
-import {fetchShopSource} from './ShopSource.js?v=0.5.44';
-import { CHAIN_CATALOG } from './ChainCatalog.js?v=0.5.44';
-import {CHAIN_ENDPOINT} from './ChainSyncService.js?v=0.5.44';
+import {ShopAreaCache} from './ShopAreaCache.js?v=0.5.45';
+import {EnvironmentShopCache} from './EnvironmentShopCache.js?v=0.5.45';
+import {fetchShopSource} from './ShopSource.js?v=0.5.45';
+import { CHAIN_CATALOG } from './ChainCatalog.js?v=0.5.45';
+import {CHAIN_ENDPOINT} from './ChainSyncService.js?v=0.5.45';
 export class ChainBrowse {
- constructor({fetcher=(...args)=>fetch(...args),clock=()=>Date.now(),requestIntervalMs=1100,forceRefresh=false,useAreaStorage=false}={}){this.fetcher=fetcher;this.clock=clock;this.cache=new Map();this.pending=new Map();this.worldRetryAt=0;this.areas=[];this.requestIntervalMs=requestIntervalMs;this.lastMapRequestAt=0;this.shopStorage=new EnvironmentShopCache(fetcher);this.forceRefresh=forceRefresh;this.useAreaStorage=useAreaStorage;this.diskCache=new ShopAreaCache();this.localRefreshes=new Map();this.updatedBounds=new Set();}
+ constructor({fetcher=(...args)=>fetch(...args),clock=()=>Date.now(),requestIntervalMs=1100,forceRefresh=false,useAreaStorage=false,sourceLimit={queue:Promise.resolve(),last:null}}={}){this.fetcher=fetcher;this.clock=clock;this.cache=new Map();this.pending=new Map();this.worldRetryAt=0;this.areas=[];this.requestIntervalMs=requestIntervalMs;this.sourceLimit=sourceLimit;this.shopStorage=new EnvironmentShopCache(fetcher);this.forceRefresh=forceRefresh;this.useAreaStorage=useAreaStorage;this.diskCache=new ShopAreaCache();this.localRefreshes=new Map();this.updatedBounds=new Set();}
+ // A miss on our own server may require a public source. Keep all such
+ // requests in one paced queue, including stale refreshes and legacy fallback.
+ withSourceLimit(signal,work){
+  const next=this.sourceLimit.queue.then(async()=>{
+   if(signal?.aborted)throw new DOMException('Aborted','AbortError');
+   if(this.sourceLimit.last!==null){
+    const ms=this.requestIntervalMs-(this.clock()-this.sourceLimit.last);
+    if(ms>0)await waitForShopRequest(ms,signal);
+   }
+   if(signal?.aborted)throw new DOMException('Aborted','AbortError');
+   this.sourceLimit.last=this.clock();
+   return work();
+  });
+  this.sourceLimit.queue=next.catch(()=>{});
+  return next;
+ }
  async request(input,signal){
   if(this.useAreaStorage&&input.world&&input.action==='map'){
    const saved=await this.shopStorage.area(input.bounds,{signal,force:this.forcedBounds?.delete(JSON.stringify(input.bounds))===true,
-    discover:async()=>{if(this.directRetryAt>this.clock())throw Error('De winkelbron is tijdelijk niet beschikbaar. Probeer het over een halve minuut opnieuw.');try{return await fetchShopSource(input,{fetcher:this.fetcher,signal,preferRegional:true});}catch(error){if(!signal?.aborted)this.directRetryAt=this.clock()+30000;throw error;}},
-    onUpdate:data=>{setTimeout(async()=>{const key='map:'+JSON.stringify([input.bounds,input.chainId||'']);const entry={at:this.clock(),data};this.cache.set(key,entry);await this.diskCache.put(key,entry);this.areaUpdated(input.bounds);},0);}});
+    discover:()=>this.withSourceLimit(signal,async()=>{if(this.directRetryAt>this.clock())throw Error('De winkelbron is tijdelijk niet beschikbaar. Probeer het over een halve minuut opnieuw.');try{return await fetchShopSource(input,{fetcher:this.fetcher,signal,preferRegional:true});}catch(error){if(!signal?.aborted)this.directRetryAt=this.clock()+30000;throw error;}}),
+    onUpdate:data=>{setTimeout(async()=>{const key='map:'+JSON.stringify([input.bounds,input.chainId||'']);const entry={at:this.clock(),data};this.remember(key,entry);await this.diskCache.put(key,entry);this.areaUpdated(input.bounds);},0);}});
    if(saved)return saved;
   }
+  if(this.useAreaStorage&&input.action==='map')return this.withSourceLimit(signal,()=>this.requestRegister(input,signal));
+  return this.requestRegister(input,signal);
+ }
+ async requestRegister(input,signal){
   const controller=new AbortController(),abort=()=>controller.abort();if(signal?.aborted)abort();signal?.addEventListener('abort',abort,{once:true});const timer=setTimeout(abort,60000);
   try{
   const response=await this.fetcher(CHAIN_ENDPOINT,{method:'POST',credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',headers:{'Content-Type':'application/json'},body:JSON.stringify({schema:1,...input}),signal:controller.signal});
@@ -29,21 +49,26 @@ export class ChainBrowse {
     throw error;
   }finally{clearTimeout(timer);signal?.removeEventListener('abort',abort);}
  }
+ remember(key,entry){
+  this.cache.set(key,entry);
+  while(this.cache.size>128)this.cache.delete(this.cache.keys().next().value);
+ }
  async cached(key,input,signal){
   const persistent=this.useAreaStorage&&input.action==='map'&&input.world;
   const forced=input.bounds&&this.forcedBounds?.has(JSON.stringify(input.bounds));
   const old=forced?null:this.cache.get(key)||(persistent?await this.diskCache.get(key):null);
-  if(old&&this.clock()-old.at<300000){this.cache.set(key,old);return old.data;}
+  if(old&&this.clock()-old.at<300000){this.remember(key,old);return old.data;}
   const refresh=async()=>{
    const data=await this.request(input,signal);
    if(signal?.aborted)throw new DOMException('Aborted','AbortError');
-   const entry={at:this.clock(),data};this.cache.set(key,entry);
-   while(this.cache.size>128)this.cache.delete(this.cache.keys().next().value);
-   if(persistent)await this.diskCache.put(key,entry);
+   const entry={at:this.clock(),data};this.remember(key,entry);
+   // The in-memory entry is usable immediately. A slow or full device
+   // cache must not hold up the next marker or the next storage read.
+   if(persistent)this.diskCache.put(key,entry).catch(()=>{});
    return data;
   };
   if(old&&persistent){
-   this.cache.set(key,old);
+   this.remember(key,old);
    if(!this.localRefreshes.has(key)){
     const work=refresh().then(()=>{setTimeout(()=>{this.areaUpdated(input.bounds);},0);}).catch(()=>{}).finally(()=>this.localRefreshes.delete(key));
     this.localRefreshes.set(key,work);
@@ -52,52 +77,107 @@ export class ChainBrowse {
   }
   try{return await refresh();}catch(error){if(old&&!signal?.aborted)return old.data;throw error;}
  }
- async catalog(signal){let data;try{data=await this.cached('catalog',{action:'catalog'},signal);}catch(error){if(signal?.aborted)throw error;this.cache.set('catalog',{at:this.clock(),data:{chains:CHAIN_CATALOG}});return CHAIN_CATALOG;}
+ async catalog(signal){let data;try{data=await this.cached('catalog',{action:'catalog'},signal);}catch(error){if(signal?.aborted)throw error;this.remember('catalog',{at:this.clock(),data:{chains:CHAIN_CATALOG}});return CHAIN_CATALOG;}
   if(!Array.isArray(data.chains)||data.chains.some(c=>!c||typeof c.id!=='string'||typeof c.name!=='string'))throw Error('Ongeldige ketencatalogus.');return data.chains;
  }
  areaUpdated(bounds){
   this.areas=this.areas.filter(a=>!a.bounds.every((v,i)=>v===bounds[i]));
   this.updatedBounds.add(JSON.stringify(bounds));this.onStoredUpdate?.();
  }
- setViewport(bounds){this.exploreBounds=[...bounds];}
- async progressiveArea(bounds,chainId='',signal,onProgress=()=>{}){
-  this.setViewport(bounds);
-  const points=new Map(),visited=new Set(),diskChecked=new Set();let truncated=false,message='',incomplete=false,loaded=0,networkLoads=0;
-  const force=this.forceRefresh;this.forceRefresh=false;this.forcedBounds=new Set();
-  // One source request at a time. Replan after every result using the latest view.
-  // A finite budget prevents a zoomed-out map from crawling an entire city.
-  while(networkLoads<32&&loaded<64){
-   if(signal?.aborted)throw new DOMException('Aborted','AbortError');
-   for(const key of this.updatedBounds)visited.delete(key);this.updatedBounds.clear();
-   const plan=shopAreaPlan(this.exploreBounds,64);
-   const cacheKey=b=>'map:'+JSON.stringify([b,chainId]);
-   if(this.useAreaStorage&&!force)await Promise.all(plan.boxes.map(async b=>{
-    const key=cacheKey(b);if(diskChecked.has(key)||this.cache.has(key))return;diskChecked.add(key);
-    const entry=await this.diskCache.get(key);if(entry)this.cache.set(key,entry);
-   }));
-   // Cached cells first: a slow unknown cell must not hide previously discovered shops.
-   const candidates=plan.boxes.filter(b=>!visited.has(JSON.stringify(b)));
-   const box=candidates.find(b=>this.cache.has(cacheKey(b)))||candidates[0];
-   incomplete=plan.incomplete;
-   if(!box)break;
-   const key=JSON.stringify(box);visited.add(key);
-   if(force){this.forcedBounds.add(key);this.areas=this.areas.filter(a=>!a.bounds.every((v,i)=>v===box[i]));}
-   const known=!force&&(this.cache.has(cacheKey(box))||this.areas.some(a=>!a.fallback&&!a.data.truncated&&(a.chainId===chainId||a.chainId==='')&&box[0]>=a.bounds[0]&&box[1]>=a.bounds[1]&&box[2]<=a.bounds[2]&&box[3]<=a.bounds[3]));
-   if(!known&&this.lastMapRequestAt){const ms=this.requestIntervalMs-(this.clock()-this.lastMapRequestAt);if(ms>0)await waitForShopRequest(ms,signal);}
-   if(signal?.aborted)throw new DOMException('Aborted','AbortError');
-   if(!known)this.lastMapRequestAt=this.clock();
-   const result=await this.area(box,chainId,signal);loaded++;if(!known)networkLoads++;
-   if(signal?.aborted)throw new DOMException('Aborted','AbortError');
-   for(const p of result.points){if(points.size<2000||points.has(p.sourceRef))points.set(p.sourceRef,p);else truncated=true;}
-   truncated||=result.truncated;message=result.message||message;
-   const next=shopAreaPlan(this.exploreBounds,64);
-   const remaining=next.boxes.some(b=>!visited.has(JSON.stringify(b)));
-   incomplete=next.incomplete||remaining;
-   const loading=remaining&&networkLoads<32&&loaded<64&&points.size<2000;
-   onProgress({points:[...points.values()],truncated,message,incomplete,loading,loaded,total:Math.min(64,loaded+next.boxes.filter(b=>!visited.has(JSON.stringify(b))).length)});
-   if(!loading)break;
+ setViewport(bounds){
+  if(this.exploreBounds?.every((v,i)=>v===bounds[i]))return;
+  const previous=this.exploreBounds;
+  this.direction=previous?[bounds[0]+bounds[2]-previous[0]-previous[2],bounds[1]+bounds[3]-previous[1]-previous[3]]:[0,0];
+  this.exploreBounds=[...bounds];
+ }
+ async progressiveArea(bounds,chainId='',parentSignal,onProgress=()=>{},networkDelayMs=0){
+  const stop=new AbortController();
+  const signal=parentSignal&&AbortSignal.any?AbortSignal.any([parentSignal,stop.signal]):stop.signal;
+  if(parentSignal&&signal===stop.signal){
+   if(parentSignal.aborted)stop.abort();
+   else parentSignal.addEventListener('abort',()=>stop.abort(),{once:true});
   }
-  return {points:[...points.values()],truncated,message,incomplete,loading:false};
+  this.setViewport(bounds);
+  const points=new Map(),visited=new Set(),pending=new Map();
+  let truncated=false,message='',incomplete=false,loaded=0,networkLoads=0;
+  const force=this.forceRefresh;this.forceRefresh=false;this.forcedBounds=new Set();
+  const parallel=this.useAreaStorage&&!force?2:1;
+  let planned,plan,checkedDisk;
+  // Sorting a city-sized viewport on every returned cell was more expensive
+  // than reading all 64 cached cells. Replan only when the camera changes.
+  const currentPlan=()=>{
+   if(planned!==this.exploreBounds){
+    planned=this.exploreBounds;
+    plan=shopAreaPlan(planned,64,this.direction);
+    checkedDisk=!this.useAreaStorage||force;
+   }
+   return plan;
+  };
+  const keyOf=b=>JSON.stringify(b);
+  const cacheKey=b=>'map:'+JSON.stringify([b,chainId]);
+  const readSnapshot=async b=>{
+   const key=cacheKey(b);
+   if(this.cache.has(key))return;
+   const entry=await this.diskCache.get(key);
+   if(entry&&!signal.aborted&&!this.cache.has(key))this.remember(key,entry);
+  };
+  const known=b=>!force&&(this.cache.has(cacheKey(b))||this.areas.some(a=>!a.fallback&&!a.data.truncated&&(a.chainId===chainId||a.chainId==='')&&b[0]>=a.bounds[0]&&b[1]>=a.bounds[1]&&b[2]<=a.bounds[2]&&b[3]<=a.bounds[3]));
+  try{
+   while(loaded<64&&points.size<2000){
+    if(signal?.aborted)throw new DOMException('Aborted','AbortError');
+    for(const key of this.updatedBounds)visited.delete(key);this.updatedBounds.clear();
+    const {boxes}=currentPlan();
+    const candidates=boxes.filter(b=>!visited.has(keyOf(b))&&!pending.has(keyOf(b)));
+    const cached=candidates.filter(known);
+    if(!cached.length&&!checkedDisk){
+     checkedDisk=true;
+     await Promise.all(candidates.map(readSnapshot));
+     continue;
+    }
+    if(!cached.length&&candidates.length&&networkDelayMs>0){
+     await waitForShopRequest(networkDelayMs,signal);networkDelayMs=0;
+     continue;
+    }
+    // Memory and device snapshots have priority. Only the optional Sharon
+    // area store supports two reads at once; source calls remain serialized.
+    for(const box of cached.length?cached:candidates){
+     if(pending.size>=parallel||loaded+pending.size>=64||(!cached.length&&networkLoads>=32))break;
+     const key=keyOf(box);
+     if(force){this.forcedBounds.add(key);this.areas=this.areas.filter(a=>keyOf(a.bounds)!==key);}
+     if(!cached.length){
+      if(!this.useAreaStorage&&this.sourceLimit.last!==null){
+       const ms=this.requestIntervalMs-(this.clock()-this.sourceLimit.last);
+       if(ms>0)await waitForShopRequest(ms,signal);
+      }
+      if(signal?.aborted)throw new DOMException('Aborted','AbortError');
+      if(!this.useAreaStorage)this.sourceLimit.last=this.clock();
+      networkLoads++;
+     }
+     const work=this.area(box,chainId,signal);
+     pending.set(key,work.then(result=>({key,result}),error=>({key,error})));
+    }
+    if(!pending.size)break;
+    const {key,result,error}=await Promise.race(pending.values());
+    pending.delete(key);visited.add(key);
+    if(signal?.aborted)throw new DOMException('Aborted','AbortError');
+    if(error)throw error;
+    loaded++;
+    for(const p of result.points){if(points.size<2000||points.has(p.sourceRef))points.set(p.sourceRef,p);else truncated=true;}
+    truncated||=result.truncated;message=result.message||message;
+    const next=currentPlan();
+    const remaining=next.boxes.filter(b=>!visited.has(keyOf(b))).length;
+    incomplete=next.incomplete||remaining>0;
+    const loading=(pending.size>0||(remaining>0&&networkLoads<32))&&loaded<64&&points.size<2000;
+    onProgress({points:[...points.values()],truncated,message,incomplete,loading,loaded,total:Math.min(64,loaded+remaining)});
+    if(!loading)break;
+   }
+   if(this.useAreaStorage&&!incomplete&&!force&&!signal.aborted){
+    // Warm up to four adjacent cells from the device only. Never send
+    // speculative coordinates to Sharon or external providers.
+    for(const box of adjacentCells(planned,this.direction))readSnapshot(box).catch(()=>{});
+   }
+   return {points:[...points.values()],truncated,message,incomplete,loading:false};
+  }finally{if(pending.size)stop.abort();}
  }
  async area(bounds,chainId='',signal,visibleBounds=bounds){
   const needed=[Math.max(bounds[0],visibleBounds[0]),Math.max(bounds[1],visibleBounds[1]),Math.min(bounds[2],visibleBounds[2]),Math.min(bounds[3],visibleBounds[3])];
@@ -180,7 +260,7 @@ export function subtractShopBounds(box,covered){
 
 // Stable small cells let nearby viewports reuse coverage. Only intersecting
 // rectangles are requested; wide views explicitly remain partially searched.
-export function shopAreaPlan(bounds,limit=4){
+export function shopAreaPlan(bounds,limit=4,[dx,dy]=[0,0]){
  const [w,s,e,n]=bounds,step=0.002;
  if(![w,s,e,n].every(Number.isFinite)||w>=e||s>=n||e-w>1||n-s>1)throw Error('Ongeldig winkelgebied');
  const boxes=[],cx=(w+e)/2,cy=(s+n)/2;
@@ -193,8 +273,25 @@ export function shopAreaPlan(bounds,limit=4){
   const box=[Math.max(w,x*step),Math.max(s,y*step),Math.min(e,(x+1)*step),Math.min(n,(y+1)*step)];
   if(box[0]<box[2]&&box[1]<box[3])boxes.push(box);
  }
- boxes.sort((a,b)=>Math.hypot((a[0]+a[2])/2-cx,(a[1]+a[3])/2-cy)-Math.hypot((b[0]+b[2])/2-cx,(b[1]+b[3])/2-cy));
+ // Prefer the direction of travel for equally near cells without sending
+ // the user's viewport or a speculative location beyond the visible area.
+ const distance=b=>((b[0]+b[2])/2-cx)**2+((b[1]+b[3])/2-cy)**2;
+ const forward=b=>(b[0]+b[2])*dx+(b[1]+b[3])*dy;
+ boxes.sort((a,b)=>{const delta=distance(a)-distance(b);return Math.abs(delta)<1e-15?forward(b)-forward(a):delta;});
  return {boxes:boxes.slice(0,limit),incomplete:total>limit};
+}
+function adjacentCells([w,s,e,n],[dx,dy]){
+ const step=0.002,x=Math.floor((w+e)/2/step),y=Math.floor((s+n)/2/step);
+ const east=Math.ceil(e/step),west=Math.floor(w/step)-1;
+ const north=Math.ceil(n/step),south=Math.floor(s/step)-1;
+ const cells=[[east,y,dx],[west,y,-dx],[x,north,dy],[x,south,-dy]];
+ if(dx||dy){
+  const [a,b]=cells.sort((p,q)=>q[2]-p[2])[0];
+  const horizontal=a===east||a===west;
+  cells.splice(2,2,horizontal?[a,b-1]:[a-1,b],horizontal?[a,b+1]:[a+1,b]);
+ }
+ return cells.map(([a,b])=>[a*step,b*step,(a+1)*step,(b+1)*step])
+  .filter(([a,b,c,d])=>a>=-180&&c<=180&&b>=-90&&d<=90);
 }
 function waitForShopRequest(ms,signal){
  return new Promise((resolve,reject)=>{

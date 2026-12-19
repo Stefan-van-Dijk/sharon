@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  MAPLIBRE_JS, MAPLIBRE_WORKER, ensureRendererStyle,
+  MAPLIBRE_JS, MAPLIBRE_CSS, MAPLIBRE_WORKER, ensureRendererStyle, preloadSharonRenderer,
   configureRenderer, createSharonMap, loadSharonRenderer
 } from '../src/ui/SharonMapRuntime.js';
 import { readFile } from 'node:fs/promises';
@@ -55,4 +55,26 @@ test('stylesheet is injected only once and both maps reuse the ESM worker', asyn
     const result=await loadSharonRenderer(async ()=>renderer);
     assert.equal(result,renderer);
   } finally { globalThis.document=prev; }
+});
+
+test('map warmup is anonymous, limited to static assets and optional on a poor connection', async () => {
+  const calls = [];
+  const fetcher = async (url, options) => {
+    calls.push({url, options});
+    throw new TypeError('Connection lost');
+  };
+  preloadSharonRenderer({hidden:true}, {}, fetcher);
+  preloadSharonRenderer({}, {onLine:false}, fetcher);
+  preloadSharonRenderer({}, {connection:{saveData:true}}, fetcher);
+  assert.equal(calls.length, 0);
+  preloadSharonRenderer({}, {onLine:true}, fetcher);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(calls.map(call => call.url), [
+    MAPLIBRE_JS, new URL('maplibre-gl-shared.mjs', MAPLIBRE_JS).href, MAPLIBRE_CSS
+  ]);
+  for (const {options} of calls) {
+    assert.equal(options.credentials, 'omit');
+    assert.equal(options.referrerPolicy, 'no-referrer');
+    assert.equal(options.priority, 'low');
+  }
 });

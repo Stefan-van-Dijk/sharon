@@ -45,3 +45,15 @@ test('explicit forced refresh bypasses the persistent snapshot',async()=>{
  browse.request=async()=>{calls++;return empty;};
  await browse.progressiveArea(bounds);assert.equal(calls,1);
 });
+test('a slow device cache does not delay a newly fetched area', async () => {
+ const browse = new ChainBrowse({useAreaStorage:true});
+ let finish, ready = false;
+ browse.diskCache = {get:async () => null, put:() => new Promise(resolve => { finish = resolve; })};
+ browse.request = async () => empty;
+ const result = browse.loadArea([4.4,51.2,4.401,51.201]).then(area => { ready = true; return area; });
+ await new Promise(resolve => setImmediate(resolve));
+ try {
+  assert.equal(ready,true);
+  assert.deepEqual((await result).points,[]);
+ } finally { finish(); }
+});

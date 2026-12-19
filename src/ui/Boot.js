@@ -1,9 +1,9 @@
-import { MAX_CONNECTION_BACKUP_BYTES } from '../core/connection/ConnectionBackup.js?v=0.5.44';
-import { focusTextField } from './TextInputFocus.js?v=0.5.44';
+import { MAX_CONNECTION_BACKUP_BYTES } from '../core/connection/ConnectionBackup.js?v=0.5.45';
+import { focusTextField } from './TextInputFocus.js?v=0.5.45';
 
 const FIRST_RUN_PROMPT_MS = 1100;
-const RETURNING_SHARE_MS = 650;
-const WELCOME_MS = 850;
+const RETURNING_SHARE_MS = 55;
+const WELCOME_MS = 620;
 const ANTICIPATE_MS = 150;
 const CLOSE_MS = 360;
 const MORPH_MS = 260;
@@ -22,11 +22,18 @@ export async function runFirstIntro(root, startedAt, { initialName = '', readPer
 }
 
 export async function runReturningIntro(root, startedAt, name) {
+  const brand = root.querySelector('[data-brand-motion]');
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    brand?.classList.add('is-final');
+    return;
+  }
+  // Run the existing 520 ms mark transition alongside the greeting on repeat visits.
   await waitUntil(startedAt, RETURNING_SHARE_MS);
   showWelcome(root, name);
+  brand?.classList.add('is-marking');
   await sleep(WELCOME_MS);
   hideWelcome(root);
-  await mergeToSharon(root);
+  brand?.classList.add('is-final');
 }
 
 async function waitUntil(startedAt, minimumMs) {

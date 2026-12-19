@@ -1,35 +1,35 @@
-import { lockBoardViewport, inBoardViewport } from './BoardViewport.js?v=0.5.44';
-import { mountSourceSheetHandle } from './SourceSheetHandle.js?v=0.5.44';
-import { createEnvironmentBoardSources } from './EnvironmentBoardSources.js?v=0.5.44';
-import { boardOrderMode, BOARD_ORDER_EVENT, markBoardOpened } from './BoardOrder.js?v=0.5.44';
-import { mountBoardOrderControls, closeBoardOrder } from './BoardOrderControls.js?v=0.5.44';
-import { mountMapDisplayControls, applyMapDisplay } from './MapDisplayControls.js?v=0.5.44';
-import { createBoardMapAlignment } from './BoardMapAlignment.js?v=0.5.44';
-import { placeHidden, mountPlacePulse } from './PlaceFeedback.js?v=0.5.44';
-import { mountChainLayer } from './ChainLayer.js?v=0.5.44';
-import { mountChainFilters } from './ChainFilters.js?v=0.5.44';
-import { categoryIconSvg } from '../core/chains/ChainCategories.js?v=0.5.44';
-import { mountTiqetsLayer } from './TiqetsLayer.js?v=0.5.44';
-import { tiqetsStatus, tiqetsBoard } from './TiqetsSource.js?v=0.5.44';
-import { openLocationDeck } from './LocationDeck.js?v=0.5.44';
-import { openBoardViewer } from './BoardViewer.js?v=0.5.44';
-import { mountWikipediaLayer } from './WikipediaLayer.js?v=0.5.44';
-import { MAPLIBRE_JS, ensureRendererStyle, configureRenderer, createSharonMap } from './SharonMapRuntime.js?v=0.5.44';
+import { lockBoardViewport, inBoardViewport } from './BoardViewport.js?v=0.5.45';
+import { mountSourceSheetHandle } from './SourceSheetHandle.js?v=0.5.45';
+import { createEnvironmentBoardSources } from './EnvironmentBoardSources.js?v=0.5.45';
+import { boardOrderMode, BOARD_ORDER_EVENT, markBoardOpened } from './BoardOrder.js?v=0.5.45';
+import { mountBoardOrderControls, closeBoardOrder } from './BoardOrderControls.js?v=0.5.45';
+import { mountMapDisplayControls, applyMapDisplay } from './MapDisplayControls.js?v=0.5.45';
+import { createBoardMapAlignment } from './BoardMapAlignment.js?v=0.5.45';
+import { placeHidden, mountPlacePulse } from './PlaceFeedback.js?v=0.5.45';
+import { mountChainLayer } from './ChainLayer.js?v=0.5.45';
+import { mountChainFilters } from './ChainFilters.js?v=0.5.45';
+import { categoryIconSvg } from '../core/chains/ChainCategories.js?v=0.5.45';
+import { mountTiqetsLayer } from './TiqetsLayer.js?v=0.5.45';
+import { tiqetsStatus, tiqetsBoard } from './TiqetsSource.js?v=0.5.45';
+import { openLocationDeck } from './LocationDeck.js?v=0.5.45';
+import { openBoardViewer } from './BoardViewer.js?v=0.5.45';
+import { mountWikipediaLayer } from './WikipediaLayer.js?v=0.5.45';
+import { MAPLIBRE_JS, ensureRendererStyle, configureRenderer, createSharonMap } from './SharonMapRuntime.js?v=0.5.45';
 import {
   environmentIdForPoint,
   environmentPointId
-} from '../core/location/EnvironmentIdentifier.js?v=0.5.44';
-import { environmentGeoJSON, environmentShapeLabels } from './EnvironmentData.js?v=0.5.44';
-import { bindEnvironmentPositionButton } from './EnvironmentPosition.js?v=0.5.44';
-import { bindEnvironmentButton } from './EnvironmentGestures.js?v=0.5.44';
-import { createEnvironmentCameraControls } from './EnvironmentCamera.js?v=0.5.44';
-import { createEnvironmentVisibilityControl } from './EnvironmentVisibility.js?v=0.5.44';
-import { environmentStyle } from './EnvironmentStyle.js?v=0.5.44';
-import { bindEnvironmentAppearance } from './EnvironmentAppearance.js?v=0.5.44';
-import { createEnvironmentAppearanceEditor } from './EnvironmentAppearanceEditor.js?v=0.5.44';
+} from '../core/location/EnvironmentIdentifier.js?v=0.5.45';
+import { environmentGeoJSON, environmentShapeLabels } from './EnvironmentData.js?v=0.5.45';
+import { bindEnvironmentPositionButton } from './EnvironmentPosition.js?v=0.5.45';
+import { bindEnvironmentButton } from './EnvironmentGestures.js?v=0.5.45';
+import { createEnvironmentCameraControls } from './EnvironmentCamera.js?v=0.5.45';
+import { createEnvironmentVisibilityControl } from './EnvironmentVisibility.js?v=0.5.45';
+import { environmentStyle } from './EnvironmentStyle.js?v=0.5.45';
+import { bindEnvironmentAppearance } from './EnvironmentAppearance.js?v=0.5.45';
+import { createEnvironmentAppearanceEditor } from './EnvironmentAppearanceEditor.js?v=0.5.45';
 import { environmentScaleForSpan, nextEnvironmentScale, environmentSpanForZoom,
   environmentZoomForSpan, configureEnvironmentGestures
-} from './EnvironmentScale.js?v=0.5.44';
+} from './EnvironmentScale.js?v=0.5.45';
 
 // Both map modules reuse SharonMapRuntime for renderer, CSS, and worker.
 const CAMERA_KEY = 'environment-camera:v1';
@@ -176,12 +176,12 @@ export function createMapLibreInstance(library, options) {
   return createSharonMap(library, options);
 }
 
-export function openEnvironmentView(root, {
+export function openEnvironmentView(outlet, {
   store, location, events, setTitle = () => {}, headerActions = null, initialChainId = '',
   settings = null, onSettings = null, loadRenderer = () => import(MAPLIBRE_JS)
 }) {
   setTitle('Omgeving');
-  root.innerHTML = `
+  outlet.innerHTML = `
     <section class="module-view environment-view environment-maplibre">
       <div class="environment-canvas" data-map-canvas>
         <div class="environment-map" data-maplibre-map role="application" aria-label="Interactieve wereldkaart"></div>
@@ -307,6 +307,8 @@ export function openEnvironmentView(root, {
       </div>
     </section>
   `;
+  // Scope listeners to the detachable map, never to the next view in the outlet.
+  const root = outlet.firstElementChild || outlet;
   const mapElement = root.querySelector('[data-maplibre-map]');
   const readout = root.querySelector('[data-readout-position]');
   const scaleButton = root.querySelector('[data-map-scale]');
@@ -404,7 +406,7 @@ export function openEnvironmentView(root, {
       input = event.type + ': ' + (target?.getAttribute('aria-label') || 'kaart');
       renderDiagnostic();
     };
-    const surface = root.querySelector('.environment-view');
+    const surface = root;
     const names = ['touchstart', 'touchend', 'pointercancel', 'click'];
     for (const name of names) surface.addEventListener(name, inspect, true);
     const handleWindowError = event => {
@@ -424,13 +426,32 @@ export function openEnvironmentView(root, {
   }
 
   let disposed = false;
+  let suspended = false;
+  let releasePause = null;
+  let contextLost = false;
+  let mapReady = false;
+  let refreshMapObjects;
+  // Overlap IndexedDB with the renderer. Other object types may opt into map
+  // geometry, so filter the initial snapshot once and share it with shops.
+  const fetchObjects = async () => (await store.getAll('objects')).filter(item =>
+    item.type === 'location' || item.type === 'card' ||
+    item.data?.environment?.visible === true || item.data?.showOnMap === true);
+  let snapshot = fetchObjects();
+  snapshot.catch(() => { if (!mapReady) snapshot = null; });
+  const readObjects = () => {
+    if (!snapshot) snapshot = fetchObjects();
+    const current = snapshot;
+    // A later event or another tab may have committed a newer version.
+    queueMicrotask(() => { if (snapshot === current) snapshot = null; });
+    return current;
+  };
+  const readLocations = () => store.getLocations?.() ?? store.getAll('objects');
   let userPoint = isCoordinate(location.latest) ? location.latest : null;
   let followingPosition = true;
   let map = null;
   let rendererLibrary = null;
   let gpsMarker = null;
   let objectsRevision = 0;
-  let mapReady = false;
   let resizeObserver = null;
   const onViewportResize = () => { if (!disposed && map) map.resize(); };
   root.querySelector('[data-maplibre-map]')?.addEventListener('sharon:viewport-resize',onViewportResize);
@@ -753,7 +774,7 @@ export function openEnvironmentView(root, {
   const placePosition = point => {
     if (!isCoordinate(point) || disposed) return;
     userPoint = point;
-    if (!map) return;
+    if (!map || suspended) return;
     if (!gpsMarker) {
       const dot = document.createElement('div');
       dot.className = 'sharon-gps-dot';
@@ -804,6 +825,8 @@ export function openEnvironmentView(root, {
         : environmentZoomForSpan(userPoint ? 700 : 700000, userPoint?.lat ?? 52.2, mapElement),
       minZoom: 1,
       maxZoom: 22,
+      // Our observer below disconnects while the map is detached.
+      trackResize: false,
       refreshExpiredTiles: true,
       fadeDuration: 100,
       dragRotate: settings?.get().mapDisplay?.allowRotation === true,
@@ -819,6 +842,8 @@ export function openEnvironmentView(root, {
       map.touchZoomRotate?.disableRotation?.();
       map.setBearing?.(0);
     }
+    map.on('webglcontextlost', () => { contextLost = true; });
+    map.on('webglcontextrestored', () => { contextLost = false; });
     registerCameraDiagnostics(map);
     // A small independent MapLibre control shares the attribution rail.
     // Only the shell's visible chrome changes, never the map or its sources.
@@ -844,9 +869,9 @@ export function openEnvironmentView(root, {
 
     const updateObjects = async () => {
       const revision = ++objectsRevision;
-      const objects = await store.getAll('objects');
+      const objects = await readObjects();
       if (disposed || revision !== objectsRevision || !mapReady) return;
-      const data=environmentGeoJSON(objects.filter(item=>item.type==='location'?(chainLayer?.allowsLocation(item)??!placeHidden(item)):!placeHidden(item)));
+      const data = environmentGeoJSON(objects.filter(item => !placeHidden(item)));
       map.getSource('sharon-objects')?.setData(data);
       if(map.getSource('sharon-shape-labels')){
         const project=pair=>map.project(pair),unproject=point=>{const pos=map.unproject(point);return [pos.lng,pos.lat]};
@@ -854,8 +879,11 @@ export function openEnvironmentView(root, {
       }
     };
 
-    map.on('load', () => {
-      if (disposed) return;
+    refreshMapObjects = () => updateObjects().catch(() => {});
+    // The local style is ready before the remote basemap has fetched its
+    // tiles. Local features should not wait for a slow or offline provider.
+    const mountSources = () => {
+      if (disposed || mapReady) return;
       mapReady = true;
 
       unsubscribers.push(mountPlacePulse(map));
@@ -869,10 +897,16 @@ export function openEnvironmentView(root, {
       errorBanner.hidden = true;
       installSharonLayers(map, settings?.get().mapDisplay);
       try {
-      chainLayer=mountChainLayer(map,lib,{store,events,location,root,mapDisplay:settings?.get().mapDisplay||{},initialChainId,manageToggle:false,externalFilters:shopFilters,onFocus:()=>{followingPosition=false;awaitingFirstPosition=false;cameraControls?.reset();},onOpen:showBoard,beforeOpen:()=>{closeBoard?.();closeLocationDeck?.();popup?.remove();}});
-      if(root.querySelector('[data-places-sheet]')?.getAttribute('aria-hidden')==='false')chainLayer.openMenu();
-      else if(pendingShopEnabled&&!initialChainId)chainLayer.toggleSource();
-      pendingShopEnabled=false;
+        chainLayer = mountChainLayer(map, lib, {
+          store, readObjects, events, location, root, initialChainId,
+          mapDisplay: settings?.get().mapDisplay || {},
+          manageToggle: false, externalFilters: shopFilters, onFocus: stopFollowing,
+          onOpen: showBoard,
+          beforeOpen: () => { closeBoard?.(); closeLocationDeck?.(); popup?.remove(); }
+        });
+        if (root.querySelector('[data-places-sheet]')?.getAttribute('aria-hidden') === 'false') chainLayer.openMenu();
+        else if (pendingShopEnabled && !initialChainId) chainLayer.toggleSource();
+        pendingShopEnabled = false;
       } catch(error) {
         showShopFailure('Winkels konden niet starten. Open Omgeving opnieuw.');
         console.error('Sharon shops initialization failed',error);
@@ -889,7 +923,9 @@ export function openEnvironmentView(root, {
       cleanupAppearance.apply();
       updateObjects().catch(() => {});
       render();
-    });
+    };
+    map.on('style.load', mountSources);
+    map.on('load', mountSources);
     // Update small readouts once per frame; never rebuild geometry while zooming.
     map.on('move', () => {
       if (!readoutFrame) readoutFrame = requestAnimationFrame(() => {
@@ -915,7 +951,7 @@ export function openEnvironmentView(root, {
     });
 
     map.on('click', async event => {
-      if (!mapReady || chainLayer?.handles(event) || wikipediaLayer?.handles(event) || tiqetsLayer?.handles(event)) return;
+      if (suspended || !mapReady || chainLayer?.handles(event) || wikipediaLayer?.handles(event) || tiqetsLayer?.handles(event)) return;
       chainLayer?.closeBoard();
       closeBoard?.();
       try {
@@ -925,9 +961,11 @@ export function openEnvironmentView(root, {
       const features = map.queryRenderedFeatures(box, { layers: LOCAL_LAYERS });
       // Prefer a location point over overlapping polygons/lines so tapping its marker opens its Board.
       let selected = features.find(feature => feature.properties?.kind === 'location') || features[0];
+      let locations;
       if (selected?.properties?.kind !== 'location') {
-        const items = await store.getAll('objects');
-        const nearest = items.filter(item => item.type === 'location' && !item.deletedAt && (chainLayer?.allowsLocation(item)??!placeHidden(item)) && isCoordinate(item.data?.coordinates))
+        locations = await readLocations();
+        if (disposed || suspended) return;
+        const nearest = locations.filter(item => item.type === 'location' && !item.deletedAt && (chainLayer?.allowsLocation(item)??!placeHidden(item)) && isCoordinate(item.data?.coordinates))
           .map(item => ({item, point: map.project(coordinateArray(item.data.coordinates))}))
           .find(({point}) => Math.hypot(point.x - event.point.x, point.y - event.point.y) < 24);
         if (nearest) selected = {geometry:{type:'Point',coordinates:coordinateArray(nearest.item.data.coordinates)},properties:{kind:'location',id:String(nearest.item.id)}};
@@ -939,8 +977,8 @@ export function openEnvironmentView(root, {
       if (selected.properties?.kind === 'location') {
         const shared=boardSources.getBoards().find(item=>item.type==='location'&&String(item.id)===String(selected.properties.id));
         if(shared){showBoard(shared);return;}
-        const objects = await store.getAll('objects');
-        if (disposed) return;
+        const objects = locations ?? await readLocations();
+        if (disposed || suspended) return;
         const places=objects.filter(item=>item.type==='location'&&!item.deletedAt&&!item.archivedAt&&!placeHidden(item)&&isCoordinate(item.data?.coordinates));
         const chosen=places.find(item=>String(item.id)===String(selected.properties.id));if(!chosen)return;
         removeLocationSource?.();removeLocationSource=boardSources.register({
@@ -977,12 +1015,6 @@ export function openEnvironmentView(root, {
     scaleButton.disabled = false;
     reportDiagnosticStatus('knoppen gekoppeld');
     unsubscribers.push(events.on('location.changed', event => placePosition(event.detail)));
-    for (const name of ['location.created', 'location.updated', 'location.deleted',
-      'environment.objects.changed']) {
-      unsubscribers.push(events.on(name, () => {
-        updateObjects().catch(() => {});
-      }));
-    }
     if (userPoint) placePosition(userPoint);
     render();
     if (!userPoint) {
@@ -1011,10 +1043,19 @@ export function openEnvironmentView(root, {
   }
 
   };
+  for (const name of ['location.created', 'location.updated', 'location.deleted',
+    'environment.objects.changed', 'cards.changed']) {
+    if (events.on) unsubscribers.push(events.on(name, () => {
+      snapshot = null;
+      if (mapReady && !suspended) refreshMapObjects();
+    }));
+  }
   initialize();
 
-  return () => {
+  const destroy = () => {
+    if (disposed) return;
     disposed = true;
+    snapshot = null;
     mapElement.removeEventListener('sharon:viewport-resize',onViewportResize);
     for (const detach of earlyListeners) detach();
     root.closest?.('.app-stage')?.classList.remove('is-map-clean');
@@ -1037,6 +1078,42 @@ export function openEnvironmentView(root, {
     shopFilters.destroy();
     closeBoard?.();
     gpsMarker?.remove();
+    releasePause?.();
     map?.remove();
   };
+
+  destroy.suspend = () => {
+    // Failed or partial maps should retry from scratch. Never retain overlays
+    // with an open board, an active editor or a pending selection.
+    if (!mapReady || disposed || suspended || contextLost || initialChainId ||
+        !chainLayer || shopStartupFailed || !errorBanner.hidden ||
+        closeBoard || closeLocationDeck || releaseBoardArea || popup ||
+        root.querySelector('.is-open, [data-desktop-style-toggle][aria-pressed="true"]') ||
+        root.closest('.is-map-clean')) return false;
+    suspended = true;
+    releasePause = lockBoardViewport(map, { force: true });
+    map.stop();
+    resizeObserver?.disconnect();
+    topActions?.remove();
+    root.remove();
+    return true;
+  };
+
+  destroy.resume = () => {
+    if (!suspended || disposed || contextLost) return false;
+    outlet.replaceChildren(root);
+    if (headerActions && topActions) headerActions.replaceChildren(topActions);
+    suspended = false;
+    map.resize();
+    resizeObserver?.observe(mapElement);
+    if (userPoint && gpsMarker) gpsMarker.setLngLat(coordinateArray(userPoint));
+    else if (userPoint) placePosition(userPoint);
+    refreshMapObjects();
+    chainLayer.refresh().catch(() => {});
+    releasePause();
+    releasePause = null;
+    map.triggerRepaint();
+    return true;
+  };
+  return destroy;
 }

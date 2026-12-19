@@ -30,5 +30,8 @@ test('discovery mode leaves source requests and viewport movement unlocked',()=>
  try{
   const map={getBounds:()=>({getWest:()=>4,getEast:()=>6,getSouth:()=>51,getNorth:()=>53})};
   const release=lockBoardViewport(map);assert.equal(boardViewportLocked(map),false);release();assert.equal(boardViewportLocked(map),false);
+  const resume=lockBoardViewport(map,{force:true});
+  assert.equal(boardViewportLocked(map),true,'hidden maps pause even in discovery mode');
+  resume();assert.equal(boardViewportLocked(map),false);
  }finally{globalThis.localStorage=old;}
 });

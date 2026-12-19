@@ -189,3 +189,30 @@ test('ticket references may stand alone and a retry reuses a place after a faile
   const standalone=await saveTicketReference(store,{...reference,productId:'124',coordinates:null});
   assert.equal(standalone.locationId,null);
 });
+
+test('Tiqets waits for a ready style, shares active centre searches and cancels superseded offers', async t => {
+  const map = fakeMap(), requests = [];
+  let ready = false;
+  map.isStyleLoaded = () => ready;
+  const layer = mountTiqetsLayer(map, {
+    fetchPlaces: (center, {signal}) => new Promise(resolve => requests.push({center, signal, resolve}))
+  });
+  t.after(() => layer.destroy());
+  layer.setEnabled(true);
+  map.fire('idle');
+  assert.equal(requests.length, 0);
+  ready = true;
+  map.fire('idle');
+  assert.equal(requests.length, 1);
+  map.fire('moveend');
+  assert.equal(requests[0].signal.aborted, false, 'the same search is already in progress');
+  map.getCenter = () => ({lat:51,lng:4});
+  map.fire('moveend');
+  assert.equal(requests[0].signal.aborted, true);
+  requests[0].resolve(tiqetsFeatures([product()]));
+  await Promise.resolve();
+  assert.equal(layer.getBoards().length, 0);
+  layer.setEnabled(false);
+  map.fire('idle');
+  assert.equal(requests.length, 1);
+});

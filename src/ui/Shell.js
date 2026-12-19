@@ -1,23 +1,23 @@
-import { openAgendaView } from './AgendaView.js?v=0.5.44';
-import {openAppsView} from './AppsView.js?v=0.5.44';
-import {moduleIcon,homeModules} from './ModuleIcons.js?v=0.5.44';
-import { openNotesView } from './NotesView.js?v=0.5.44';
-import { isTransferScan, receiveTransfer } from './ObjectTransfer.js?v=0.5.44';
-import { ChatMonitor } from '../core/connection/ChatMonitor.js?v=0.5.44';
-import { ConnectionService } from '../core/connection/ConnectionService.js?v=0.5.44';
-import { mountCardArrival } from './CardArrival.js?v=0.5.44';
-import { createDemoWorkspaceStore } from '../core/skeleton/DemoWorkspaceStore.js?v=0.5.44';
-import { mountHomeCardContext } from './HomeCardContext.js?v=0.5.44';
-import { syncViewportHeight } from './Viewport.js?v=0.5.44';
-import { SKELETON_MODULES } from '../core/skeleton/SkeletonCore.js?v=0.5.44';
-import { mountSkeletonDemo } from './SkeletonDemoView.js?v=0.5.44';
-import { openPeopleView } from './PeopleView.js?v=0.5.44';
-import { openCardsView } from './CardsView.js?v=0.5.44';
-import { openLocationsView } from './LocationsView.js?v=0.5.44';
-import { openEnvironmentView } from './EnvironmentMapLibre.js?v=0.5.44';
-import { openSettings } from './SettingsView.js?v=0.5.44';
-import { sharonWordmark } from './Brand.js?v=0.5.44';
-import { bindSwipeHome } from './SwipeHome.js?v=0.5.44';
+import { openAgendaView } from './AgendaView.js?v=0.5.45';
+import {openAppsView} from './AppsView.js?v=0.5.45';
+import {moduleIcon,homeModules} from './ModuleIcons.js?v=0.5.45';
+import { openNotesView } from './NotesView.js?v=0.5.45';
+import { isTransferScan, receiveTransfer } from './ObjectTransfer.js?v=0.5.45';
+import { ChatMonitor } from '../core/connection/ChatMonitor.js?v=0.5.45';
+import { ConnectionService } from '../core/connection/ConnectionService.js?v=0.5.45';
+import { mountCardArrival } from './CardArrival.js?v=0.5.45';
+import { createDemoWorkspaceStore } from '../core/skeleton/DemoWorkspaceStore.js?v=0.5.45';
+import { mountHomeCardContext } from './HomeCardContext.js?v=0.5.45';
+import { syncViewportHeight } from './Viewport.js?v=0.5.45';
+import { SKELETON_MODULES } from '../core/skeleton/SkeletonCore.js?v=0.5.45';
+import { mountSkeletonDemo } from './SkeletonDemoView.js?v=0.5.45';
+import { openPeopleView } from './PeopleView.js?v=0.5.45';
+import { openCardsView } from './CardsView.js?v=0.5.45';
+import { openLocationsView } from './LocationsView.js?v=0.5.45';
+import { openEnvironmentView } from './EnvironmentMapLibre.js?v=0.5.45';
+import { openSettings } from './SettingsView.js?v=0.5.45';
+import { sharonWordmark } from './Brand.js?v=0.5.45';
+import { bindSwipeHome } from './SwipeHome.js?v=0.5.45';
 
 const MODULE_GUIDE = Object.freeze({
   environment: ['Bekijk wat er om je heen gebeurt en welke informatie relevant is.', 'Verbindt met Locaties, Kaarten, Objecten en Thema\'s.'],
@@ -38,7 +38,7 @@ const MENU_ORDER = ['environment','locations','cards','persons','objects','theme
 const MENU_TITLES = Object.freeze({environment:'Omgeving',locations:'Locaties',cards:'Kaarten',persons:'Personen',objects:'Objecten',themes:"Thema's",actions:'Acties',notes:'Notities & lijsten',agenda:'Agenda',time:'Tijd',rides:'Ritten',codes:'Codes'});
 const MENU_TEST_ID = Object.freeze({persons:'persons',time:'tasks'});
 
-const APP_VERSION = '0.5.44';
+const APP_VERSION = '0.5.45';
 const VIEW_FADE_MS = 110;
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -171,6 +171,20 @@ export function createShell(root, {
     title.textContent = value || '';
   };
 
+  // Keep at most one detached WebGL view for a short round trip. The
+  // renderer owns its listeners, source pause and final cleanup.
+  let savedMap = null;
+  let mapTimer;
+  const dropMap = () => {
+    clearTimeout(mapTimer);
+    const previous = savedMap;
+    savedMap = null;
+    previous?.destroy();
+  };
+  window.addEventListener('pagehide', dropMap);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) dropMap(); });
+  events.on('settings.changed', dropMap);
+
   const swapView = async (renderer, { animate = true } = {}) => {
     const change = ++viewChange;
 
@@ -181,7 +195,13 @@ export function createShell(root, {
     }
 
     if (viewCleanup) {
-      viewCleanup();
+      if (currentView === 'home' && !document.hidden && viewCleanup.suspend?.()) {
+        dropMap();
+        savedMap = { destroy: viewCleanup, store: activeStore() };
+        mapTimer = setTimeout(dropMap, 45000);
+      } else {
+        viewCleanup();
+      }
       viewCleanup = null;
     }
 
@@ -495,17 +515,26 @@ export function createShell(root, {
     }), { animate });
   };
 
-  const openEnvironment = async ({ animate = true, chainId = '' } = {}) => {
+  const openEnvironment = async ({ chainId = '' } = {}) => {
     setHeaderMode('detail', 'Omgeving', 'environment');
-    await swapView(() => openEnvironmentView(outlet, {
-      initialChainId:chainId,
-      store: activeStore(),
-      location,
-      events,
-      settings,
-      setTitle: setDetailTitle,
-      headerActions
-    }), { animate });
+    await swapView(() => {
+      if (savedMap && !chainId && savedMap.store === activeStore() && savedMap.destroy.resume()) {
+        clearTimeout(mapTimer);
+        const { destroy } = savedMap;
+        savedMap = null;
+        return destroy;
+      }
+      dropMap();
+      return openEnvironmentView(outlet, {
+        initialChainId: chainId,
+        store: activeStore(),
+        location,
+        events,
+        settings,
+        setTitle: setDetailTitle,
+        headerActions
+      });
+    }, { animate: false });
   };
 
   const openCards = async ({ animate = true, scanned = null, cardId = null } = {}) => {
@@ -585,10 +614,7 @@ export function createShell(root, {
     }
 
     if (module.id === 'environment') {
-      await openEnvironment({
-        chainId:options.chainId||'',
-        animate: options.animate !== false
-      });
+      await openEnvironment({ chainId: options.chainId || '' });
       return;
     }
 
