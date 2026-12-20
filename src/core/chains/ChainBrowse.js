@@ -1,8 +1,8 @@
-import {ShopAreaCache} from './ShopAreaCache.js?v=0.5.45';
-import {EnvironmentShopCache} from './EnvironmentShopCache.js?v=0.5.45';
-import {fetchShopSource} from './ShopSource.js?v=0.5.45';
-import { CHAIN_CATALOG } from './ChainCatalog.js?v=0.5.45';
-import {CHAIN_ENDPOINT} from './ChainSyncService.js?v=0.5.45';
+import {ShopAreaCache} from './ShopAreaCache.js?v=0.5.46';
+import {EnvironmentShopCache} from './EnvironmentShopCache.js?v=0.5.46';
+import {fetchShopSource} from './ShopSource.js?v=0.5.46';
+import { CHAIN_CATALOG } from './ChainCatalog.js?v=0.5.46';
+import {CHAIN_ENDPOINT} from './ChainSyncService.js?v=0.5.46';
 export class ChainBrowse {
  constructor({fetcher=(...args)=>fetch(...args),clock=()=>Date.now(),requestIntervalMs=1100,forceRefresh=false,useAreaStorage=false,sourceLimit={queue:Promise.resolve(),last:null}}={}){this.fetcher=fetcher;this.clock=clock;this.cache=new Map();this.pending=new Map();this.worldRetryAt=0;this.areas=[];this.requestIntervalMs=requestIntervalMs;this.sourceLimit=sourceLimit;this.shopStorage=new EnvironmentShopCache(fetcher);this.forceRefresh=forceRefresh;this.useAreaStorage=useAreaStorage;this.diskCache=new ShopAreaCache();this.localRefreshes=new Map();this.updatedBounds=new Set();}
  // A miss on our own server may require a public source. Keep all such
@@ -22,8 +22,13 @@ export class ChainBrowse {
   return next;
  }
  async request(input,signal){
+  // The register does not know a tile's temporary ID. Query only this OSM
+  // object when its board is opened, without claiming coverage of the area.
+  if(input.action==='detail'&&input.preview)return this.withSourceLimit(signal,()=>
+   fetchShopSource(input,{fetcher:this.fetcher,signal,preferRegional:true}));
   if(this.useAreaStorage&&input.world&&input.action==='map'){
    const saved=await this.shopStorage.area(input.bounds,{signal,force:this.forcedBounds?.delete(JSON.stringify(input.bounds))===true,
+    refreshShared:work=>this.withSourceLimit(signal,work),
     discover:()=>this.withSourceLimit(signal,async()=>{if(this.directRetryAt>this.clock())throw Error('De winkelbron is tijdelijk niet beschikbaar. Probeer het over een halve minuut opnieuw.');try{return await fetchShopSource(input,{fetcher:this.fetcher,signal,preferRegional:true});}catch(error){if(!signal?.aborted)this.directRetryAt=this.clock()+30000;throw error;}}),
     onUpdate:data=>{setTimeout(async()=>{const key='map:'+JSON.stringify([input.bounds,input.chainId||'']);const entry={at:this.clock(),data};this.remember(key,entry);await this.diskCache.put(key,entry);this.areaUpdated(input.bounds);},0);}});
    if(saved)return saved;
@@ -208,7 +213,7 @@ export class ChainBrowse {
     if(!this.useAreaStorage&&this.clock()<this.worldRetryAt)throw Error('De wereldwijde winkelbron is tijdelijk niet beschikbaar.');
     data=await this.cached('map:'+JSON.stringify([bounds,chainId]),{action:'map',bounds,chainId,world:true},signal);
   }catch(error){
-    if(signal?.aborted)throw error;
+    if(signal?.aborted||error.shopSourceBusy)throw error;
     this.worldRetryAt=this.clock()+120000;
     if(!inNetherlands)throw error;
     data=await this.cached('map:nl:'+JSON.stringify([bounds,chainId]),{action:'map',bounds,chainId},signal);fallback=true;
@@ -224,10 +229,16 @@ export class ChainBrowse {
  }
  async detail(branch,signal){
   if(!signal){if(this.pending.has(branch.id))return this.pending.get(branch.id);const request=this.detail(branch,new AbortController().signal).finally(()=>this.pending.delete(branch.id));this.pending.set(branch.id,request);return request;}
-  const data=this.sourceDetails?.has(branch.id)?{detail:this.sourceDetails.get(branch.id)}:await this.cached('detail:'+branch.id,{action:'detail',id:branch.id,...(branch.world?{world:true,sourceRef:branch.sourceRef}:{})},signal),d=data.detail;
-  if(!d||d.id!==branch.id||d.chainId!==branch.chainId||d.sourceRef!==branch.sourceRef||typeof d.address!=='string'||typeof d.openingHours!=='string')throw Error('Ongeldige vestigingsdetails.');
+  const input={action:'detail',id:branch.id,...(branch.world?{world:true,sourceRef:branch.sourceRef}:{})};
+  if(branch.preview){
+   const {lng,lat}=branch.coordinates;
+   Object.assign(input,{preview:true,bounds:[lng,lat,lng,lat]}); // Regional endpoint selection only.
+  }
+  const d=this.sourceDetails?.get(branch.id)??(await this.cached('detail:'+branch.id,input,signal)).detail;
+  const validChain=branch.preview?(d?.chainId===''||/^Q[1-9][0-9]*$/.test(d?.chainId)):d?.chainId===branch.chainId;
+  if(!d||d.id!==branch.id||!validChain||d.sourceRef!==branch.sourceRef||typeof d.address!=='string'||typeof d.openingHours!=='string')throw Error('Ongeldige vestigingsdetails.');
   let website='';try{const url=new URL(d.website);if(url.protocol==='https:'&&!url.username&&!url.password)website=url.href;}catch{}
-  return {...branch,organizationId:d.organizationId,countryCode:d.countryCode,sources:d.sources,kind:d.kind||branch.kind,address:d.address,openingHours:d.openingHours,website,remote:false};
+  return {...branch,chainId:d.chainId,organizationId:d.organizationId,countryCode:d.countryCode,sources:d.sources,kind:d.kind||branch.kind,address:d.address,openingHours:d.openingHours,website,remote:false};
  }
 }
 

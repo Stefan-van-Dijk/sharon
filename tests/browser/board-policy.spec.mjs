@@ -612,3 +612,92 @@ test('Omgeving keeps a working map on a short return and refreshes local places 
   await expect.poll(() => page.evaluate(() => window.released)).toBe(true);
   expect(errors).toEqual([]);
 });
+
+test('tile shops appear before storage responds and enrich without a duplicate during the fade', async ({page}) => {
+  // Synthetic MVT, layer poi, z14/8414/5384. Two shops called Voorbeeldwinkel
+  // (shop/shoes) six metres apart. The first feature is present twice.
+  const tile = Buffer.from('GpABeAIKA3BvaSiAIBoEbmFtZRoFY2xhc3MaCHN1YmNsYXNzIhEKD1Zvb3JiZWVsZHdpbmtlbCIGCgRzaG9wIgcKBXNob2VzEhcI8+bY+QsSBgAAAQECAhgBIgUJ/ii0DBIXCPPm2PkLEgYAAAEBAgIYASIFCf4otAwSFwj95tj5CxIGAAABAQICGAEiBQmYKZoM', 'base64');
+  const headers = {'access-control-allow-origin':'*','access-control-allow-methods':'POST, OPTIONS','access-control-allow-headers':'Content-Type'};
+  let releaseTile,release;
+  const pendingTile = new Promise(resolve => { releaseTile = resolve; });
+  const delayed = new Promise(resolve => { release = resolve; });
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.route('**/*', async route => {
+    const url = new URL(route.request().url());
+    if (url.origin === base) return route.continue();
+    if (url.hostname === 'tiles.openfreemap.org') {
+      if (url.pathname === '/planet') return route.fulfill({headers,json:{
+        tilejson:'2.2.0',tiles:['https://tiles.openfreemap.org/{z}/{x}/{y}.pbf'],minzoom:0,maxzoom:14
+      }});
+      if (url.pathname === '/14/8414/5384.pbf') {
+        await pendingTile;
+        return route.fulfill({headers,contentType:'application/vnd.mapbox-vector-tile',body:tile});
+      }
+      return route.fulfill({status:204,headers});
+    }
+    if (url.hostname !== 'sharon.life') return route.abort();
+    if (route.request().method() === 'OPTIONS') return route.fulfill({status:204,headers});
+    if (url.pathname.endsWith('/chains.php')) return route.fulfill({headers,json:{schema:1,version:'v1-'+'a'.repeat(24),chains:[]}});
+    if (!url.pathname.endsWith('/tiles.php')) return route.abort();
+    const {action,bounds} = route.request().postDataJSON();
+    expect(action).toBe('shops-read');
+    await delayed;
+    const [west,south,east,north] = bounds;
+    const hit = west <= 4.892005 && 4.892005 <= east && south <= 52.373 && 52.373 <= north;
+    return route.fulfill({headers,json:{
+      schema:1,storage:'environment-shops-v1',version:'v1-'+'b'.repeat(24),coverage:'WORLD',stale:false,truncated:false,
+      points:hit ? [['NewStore0001','',4892005,52373000,'Voorbeeldwinkel centrum','node/320800037']] : [],
+      kinds:{NewStore0001:'shoes'}
+    }});
+  });
+  await page.goto(base+'/fixture.html');
+  await page.addStyleTag({path:resolve('node_modules/maplibre-gl/dist/maplibre-gl.css')});
+  await page.evaluate(async version => {
+    const [lib,{mountChainLayer},{ObjectStore},{environmentStyle}] = await Promise.all([
+      import('/maplibre-test.mjs'),import('/src/ui/ChainLayer.js?v='+version),
+      import('/src/core/storage/ObjectStore.js?v='+version),import('/src/ui/EnvironmentStyle.js?v='+version)
+    ]);
+    document.body.innerHTML = '<button data-chain-toggle>Winkels</button><main style="width:320px;height:340px"></main><select data-chain-filter></select><small data-chain-status></small><div data-places-list></div>';
+    lib.setWorkerUrl(location.origin+'/maplibre-test-worker.mjs');
+    const map = window.testMap = new lib.Map({container:document.querySelector('main'),style:environmentStyle,center:[4.892,52.373],zoom:17});
+    await map.once('style.load');
+    const store = await new ObjectStore().open();
+    window.shopLayer = mountChainLayer(map,lib,{store,root:document.body});
+    // Observe every source change, including the intermediate fade frames that
+    // are too brief for Playwright's polling to reliably catch.
+    const source = map.getSource('sharon-chain-branches'), write = source.setData.bind(source);
+    window.shopWrites = [];
+    source.setData = data => {
+      window.shopWrites.push(data.features.map(f => ({marker:f.id,id:f.properties.id,ref:f.properties.sourceRef})));
+      return write(data);
+    };
+  }, version);
+  const toggle = page.locator('[data-chain-toggle]');
+  const refs = ['node/320800037','node/320800038'];
+  const rendered = () => page.evaluate(() => window.testMap.queryRenderedFeatures({layers:['sharon-chain-points','shop-preview-source']})
+    .map(f => f.properties.title).sort());
+  try {
+    await toggle.tap();
+    await expect(toggle).toHaveAttribute('aria-pressed','true');
+    expect(await rendered()).toEqual([]);
+    releaseTile();
+    await expect.poll(rendered,{intervals:[25,50,100]}).toEqual(['Voorbeeldwinkel','Voorbeeldwinkel']);
+    expect(await page.evaluate(() => window.testMap.querySourceFeatures('openmaptiles',{sourceLayer:'poi'}).map(f=>f.id).sort()))
+      .toEqual([3208000371,3208000371,3208000381]);
+  } finally { releaseTile(); release(); }
+  await expect.poll(rendered).toEqual(['Voorbeeldwinkel','Voorbeeldwinkel centrum']);
+  expect(await page.evaluate(() => window.shopLayer.getBoards().map(b => b.sourceRef).sort())).toEqual(refs);
+  const frames = await page.evaluate(() => window.shopWrites.slice(window.shopWrites.findIndex(frame => frame.length > 0)));
+  for (const frame of frames) expect(frame.map(f => f.ref).sort()).toEqual(refs);
+  const matches = frames.map(frame => frame.find(f => f.ref === refs[0]));
+  expect(matches[0].id).not.toBe('NewStore0001');
+  expect(matches.at(-1).id).toBe('NewStore0001');
+  expect(new Set(matches.map(f => f.marker)).size).toBe(1);
+  await toggle.tap();
+  await expect(toggle).toHaveAttribute('aria-pressed','false');
+  await expect.poll(rendered).toEqual([]);
+  expect(await page.evaluate(() => window.shopWrites.at(-1))).toEqual([]);
+  await page.evaluate(() => { window.shopLayer.destroy(); window.testMap.remove(); });
+  expect(errors).toEqual([]);
+});

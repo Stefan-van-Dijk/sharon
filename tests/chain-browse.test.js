@@ -81,3 +81,21 @@ test('shop discovery requests the actual narrow viewport and caps wide views at 
  assert.deepEqual(shopViewportBounds(center,small),small);
  assert.deepEqual(shopViewportBounds(center,[-180,-85,180,85]),chainAreaBounds(center));
 });
+
+test('a preview opens by typed OSM ref, learns its brand and never marks the area complete',async()=>{
+ const calls=[];
+ const browse=new ChainBrowse({useAreaStorage:true,requestIntervalMs:0,fetcher:async(url,o)=>{
+  calls.push([url,new URLSearchParams(o.body).get('data')]);
+  return {ok:true,json:async()=>({elements:[{type:'way',id:987,center:{lat:52,lon:5},tags:{
+   shop:'bakery','brand:wikidata':'Q123','addr:street':'Teststraat',website:'https://example.net'
+  }}]})};
+ }});
+ const preview={preview:true,world:true,remote:true,id:'Temporary001',chainId:'',sourceRef:'way/987',coordinates:{lat:52,lng:5}};
+ const [a,b]=await Promise.all([browse.detail(preview),browse.detail(preview)]);
+ assert.deepEqual(a,b);assert.equal(a.address,'Teststraat');assert.equal(a.chainId,'Q123');
+ assert.equal(a.website,'https://example.net/');assert.equal(a.remote,false);
+ assert.equal(calls.length,1);assert.match(calls[0][0],/ovp\.dresel\.systems/);
+ assert.match(calls[0][1],/;way\(987\);/);assert.doesNotMatch(calls[0][1],/Temporary001|52,5/);
+ assert.equal(browse.areas.length,0);
+ await assert.rejects(browse.detail({...preview,id:'Temporary002',sourceRef:'node/987'}),/Ongeldige vestigingsdetails/);
+});

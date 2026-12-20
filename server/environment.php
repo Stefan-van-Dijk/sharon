@@ -460,8 +460,20 @@ function environment_shop_save(string $directory,array $bounds,array $data,?int 
         if(!write_json_file($path,$row))throw new RuntimeException('Commit failed');
     }
 }
-function environment_shop_handle(array $body,string $root):array {
-    $bounds=$body['bounds']??[];environment_shop_parts($bounds);$directory=$root.'/shops';
+function environment_shop_library():?string {
+    $library=is_file(__DIR__.'/chains.php')?__DIR__.'/chains.php':dirname(__DIR__,2).'/log/api/chains.php';
+    if(!is_readable($library))return null;
+    if(!defined('SHARON_CHAINS_LIBRARY_ONLY'))define('SHARON_CHAINS_LIBRARY_ONLY',true);
+    require_once $library;
+    return function_exists('world_shop_fetch')?$library:null;
+}
+function environment_shop_handle(array $body,string $root,?callable $download=null):array {
+    // The client may select a public area, never supply points, IDs or a source.
+    if(array_diff(array_keys($body),['action','bounds','force']))throw new InvalidArgumentException('unexpected_fields');
+    if(array_key_exists('force',$body) && !is_bool($body['force']))throw new InvalidArgumentException('invalid_force');
+    $bounds=$body['bounds']??null;
+    if(!is_array($bounds))throw new InvalidArgumentException('invalid_bounds');
+    environment_shop_parts($bounds);$directory=$root.'/shops';
     if(!is_dir($directory)&&!mkdir($directory,0755,true)&&!is_dir($directory))throw new RuntimeException('Storage unavailable');
     if(is_link($directory))throw new RuntimeException('Invalid storage');
     $cached=environment_shop_snapshot($directory,$bounds);
@@ -474,14 +486,31 @@ function environment_shop_handle(array $body,string $root):array {
     try{
         $cached=environment_shop_snapshot($directory,$bounds);
         if($cached&&!$cached['stale']&&!$force)return $cached;
-        // Reuse the installed source/identity service; chains.php itself is unchanged.
-        if(!defined('SHARON_CHAINS_LIBRARY_ONLY'))define('SHARON_CHAINS_LIBRARY_ONLY',true);
-        $library=is_file(__DIR__.'/chains.php')?__DIR__.'/chains.php':dirname(__DIR__,2).'/log/api/chains.php';
-        require_once $library;
-        $data=world_shop_fetch(['schema'=>1,'world'=>true,'action'=>'map','bounds'=>$bounds,'chainId'=>''],dirname($library,2).'/private/chains/world-cache');
+        $library=environment_shop_library();
+        if(!$library)throw new RuntimeException('Source unavailable');
+        $data=world_shop_fetch(['schema'=>1,'world'=>true,'action'=>'map','bounds'=>$bounds,'chainId'=>''],dirname($library,2).'/private/chains/world-cache',$download,true);
         environment_shop_save($directory,$bounds,$data);
-        $result=environment_shop_snapshot($directory,$bounds);$result['truncated']=$data['truncated'];return $result;
+        $result=environment_shop_snapshot($directory,$bounds);
+        $result['truncated']=$result['truncated']||$data['truncated'];
+        return $result;
     }finally{flock($lock,LOCK_UN);fclose($lock);}
+}
+function environment_shop_response(array $body,string $root,?callable $download=null):array {
+    try{
+        $payload=environment_shop_handle($body,$root,$download);
+        $status=200;
+    }catch(InvalidArgumentException $e){
+        return [400,['error'=>$e->getMessage()]];
+    }catch(Throwable $e){
+        if($e->getMessage()!=='area_missing')return [503,['error'=>'shop_area_unavailable']];
+        $status=404;$payload=['error'=>'shop_area_unavailable'];
+    }
+    // Keep saved areas readable during a partial upgrade of the two endpoints.
+    if($body['action']==='shops-read'){
+        try{$payload['sharedRefresh']=environment_shop_library()!==null && defined('SHARON_SHARED_SHOP_REFRESH') && SHARON_SHARED_SHOP_REFRESH===true;}
+        catch(Throwable $e){$payload['sharedRefresh']=false;}
+    }
+    return [$status,$payload];
 }
 if(defined('SHARON_ENV_LIBRARY_ONLY'))return;
 
@@ -522,9 +551,8 @@ if ($method === 'GET') {
     }
 
     if(in_array($body['action']??'', ['shops-read','shops-refresh'],true)){
-        try{json_response(200,environment_shop_handle($body,dirname(__DIR__)),['Cache-Control: no-store']);}
-        catch(InvalidArgumentException $e){json_response(400,['error'=>$e->getMessage()]);}
-        catch(Throwable $e){json_response($e->getMessage()==='area_missing'?404:503,['error'=>'shop_area_unavailable']);}
+        [$status,$payload]=environment_shop_response($body,dirname(__DIR__));
+        json_response($status,$payload,['Cache-Control: no-store']);
     }
     $id = trim((string)($body['id'] ?? ''));
     $scaleId = trim((string)($body['scale'] ?? ''));

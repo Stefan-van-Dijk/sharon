@@ -1,13 +1,13 @@
-import { boardDiscoveryEnabled } from './BoardViewport.js?v=0.5.45';
-import { inAnalysisRange } from './AnalysisRange.js?v=0.5.45';
-import { boardPoint } from './BoardOrder.js?v=0.5.45';
-import { sortBoards, boardOrderMode } from './BoardOrder.js?v=0.5.45';
+import { boardDiscoveryEnabled } from './BoardViewport.js?v=0.5.46';
+import { inAnalysisRange } from './AnalysisRange.js?v=0.5.46';
+import { boardPoint } from './BoardOrder.js?v=0.5.46';
+import { sortBoards, boardOrderMode } from './BoardOrder.js?v=0.5.46';
 
 // Every source supplies its currently enabled, filtered boards. New sources
 // join the same deck by registering this interface, without another navigator.
 export function createEnvironmentBoardSources({onOpen = () => {},onEmpty=()=>{}} = {}) {
   const sources = new Set(), owners = new WeakMap(),sourceIds=new WeakMap();let sourceId=0;
-  const key=board=>String(sourceIds.get(owners.get(board)))+':'+String(board.id??board.properties?.wikidata??board.properties?.id??board.sourceRef??JSON.stringify(boardPoint(board)));
+  const key=board=>String(sourceIds.get(owners.get(board)))+':'+String(board.sourceRef??board.data?.sourceRef??board.id??board.properties?.wikidata??board.properties?.id??JSON.stringify(boardPoint(board)));
   const registry = {
     register(source) { sourceIds.set(source,++sourceId);sources.add(source); return () => sources.delete(source); },
     getBoards() {

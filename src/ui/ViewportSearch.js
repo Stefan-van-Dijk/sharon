@@ -1,4 +1,4 @@
-import { boardViewportLocked } from './BoardViewport.js?v=0.5.45';
+import { boardViewportLocked } from './BoardViewport.js?v=0.5.46';
 
 // One live search per layer. Keep only the latest centre while the style is
 // loading. Source-specific coverage, data retention and rate limits stay local.

@@ -218,7 +218,9 @@ final class WorldShopSourceFailure extends RuntimeException {
 }
 // POST keeps Overpass QL out of URLs. GET is only used for an explicit
 // method/content-type rejection; do not retry a rate-limited provider.
-function world_shop_download(string $query,string $endpoint,string $method='POST'):string {
+function world_shop_download(string $query,string $endpoint,string $method='POST',?float $deadline=null):string {
+    $seconds=$deadline===null?28:(int)floor($deadline-microtime(true));
+    if($seconds<1)throw new RuntimeException('timeout');
     $body=http_build_query(['data'=>$query]);
     $url=$method==='GET'?$endpoint.'?'.$body:$endpoint;
     $headers=['Accept: application/json','User-Agent: Sharon/1.0 (+https://sharon.life)'];
@@ -226,19 +228,19 @@ function world_shop_download(string $query,string $endpoint,string $method='POST
     if(function_exists('curl_init')){
         $handle=curl_init($url);$raw='';
         try{
-            curl_setopt_array($handle,[CURLOPT_FOLLOWLOCATION=>false,CURLOPT_CONNECTTIMEOUT=>8,CURLOPT_TIMEOUT=>28,CURLOPT_HTTPHEADER=>$headers,CURLOPT_ENCODING=>'',
+            curl_setopt_array($handle,[CURLOPT_FOLLOWLOCATION=>false,CURLOPT_CONNECTTIMEOUT=>min(8,$seconds),CURLOPT_TIMEOUT=>$seconds,CURLOPT_HTTPHEADER=>$headers,CURLOPT_ENCODING=>'',
                 CURLOPT_WRITEFUNCTION=>static function($handle,$chunk)use(&$raw){if(strlen($raw)+strlen($chunk)>5000000)return 0;$raw.=$chunk;return strlen($chunk);}]);
             if($method==='POST')curl_setopt_array($handle,[CURLOPT_POST=>true,CURLOPT_POSTFIELDS=>$body]);
             if(curl_exec($handle)===false)throw new RuntimeException(match(curl_errno($handle)){CURLE_OPERATION_TIMEDOUT=>'timeout',CURLE_SSL_CONNECT_ERROR,CURLE_PEER_FAILED_VERIFICATION=>'tls',default=>'connection'});
             $status=(int)curl_getinfo($handle,CURLINFO_RESPONSE_CODE);
-            if($method==='POST'&&in_array($status,[405,415],true))return world_shop_download($query,$endpoint,'GET');
+            if($method==='POST'&&in_array($status,[405,415],true))return world_shop_download($query,$endpoint,'GET',$deadline);
             if($status!==200)throw new RuntimeException('http_'.$status);
             return $raw;
         }finally{curl_close($handle);}
     }
-    $raw=@file_get_contents($url,false,stream_context_create(['http'=>['method'=>$method,'content'=>$method==='POST'?$body:'','timeout'=>28,'follow_location'=>0,'ignore_errors'=>true,'header'=>implode("\r\n",$headers)."\r\n"]]),0,5000001);
+    $raw=@file_get_contents($url,false,stream_context_create(['http'=>['method'=>$method,'content'=>$method==='POST'?$body:'','timeout'=>$seconds,'follow_location'=>0,'ignore_errors'=>true,'header'=>implode("\r\n",$headers)."\r\n"]]),0,5000001);
     $status=0;if(preg_match('/HTTP\/\S+ ([0-9]{3})/',$http_response_header[0]??'',$match))$status=(int)$match[1];
-    if($method==='POST'&&in_array($status,[405,415],true))return world_shop_download($query,$endpoint,'GET');
+    if($method==='POST'&&in_array($status,[405,415],true))return world_shop_download($query,$endpoint,'GET',$deadline);
     if($status!==0&&$status!==200)throw new RuntimeException('http_'.$status);
     if(!is_string($raw)){
         $warning=strtolower(error_get_last()['message']??'');
@@ -279,7 +281,10 @@ final class ShopIdentityLedger {
         $this->dirty=[];
     }
 }
-function world_shop_fetch(array $in,string $directory,?callable $download=null):array {
+// Capability marker for tiles.php. Shared refresh uses the same cache, budget,
+// request lock and ID ledger as the public map and detail routes.
+const SHARON_SHARED_SHOP_REFRESH = true;
+function world_shop_fetch(array $in,string $directory,?callable $download=null,bool $sharedRefresh=false):array {
     $tileDirectory=dirname($directory).'/shop-tiles';$manifest=shop_manifest($tileDirectory);$identityCache=[];
     $allocate=false;$ledger=new ShopIdentityLedger(dirname($directory).'/world-identities');
     $identity=function($ref)use($tileDirectory,$manifest,&$identityCache,$ledger,&$allocate){$name=$manifest['identities'][substr(hash('sha256',$ref),0,2)]??null;if(!$name)return $ledger->get($ref,$allocate);$identityCache[$name]??=shop_tile_read($tileDirectory,$name);$installed=$identityCache[$name][$ref]??null;if(!$installed)return $ledger->get($ref,$allocate);$prior=$ledger->get($ref);if($prior)$installed['aliases']=array_values(array_unique([...($installed['aliases']??[]),$prior['id'],...($prior['aliases']??[])]));return $installed;};
@@ -304,12 +309,23 @@ function world_shop_fetch(array $in,string $directory,?callable $download=null):
         if(is_link($sourcePath))throw new RuntimeException('Invalid cache');
         $preferred=is_file($sourcePath)?trim((string)file_get_contents($sourcePath)):'';
         if(in_array($preferred,$endpoints,true))$endpoints=[$preferred,...array_values(array_diff($endpoints,[$preferred]))];
-        foreach($endpoints as $endpoint){
+        // Only the server chooses providers. Keep two attempts and reserve
+        // time for a worldwide fallback inside the client's 28 second limit.
+        $regional='https://ovp.dresel.systems/api/interpreter';
+        $deadline=null;
+        if($sharedRefresh && $in['action']==='map'){
+            [$west,$south,$east,$north]=$in['bounds'];
+            if($west>=-12 && $east<=32 && $south>=35 && $north<=60)$endpoints=[$regional,$endpoints[0]];
+            $deadline=microtime(true)+25;
+        }
+        foreach($endpoints as $i=>$endpoint){
           try{
-            $raw=$download?$download($query,$endpoint):world_shop_download($query,$endpoint);
+            $until=$deadline!==null && $i===0?$deadline-10:$deadline;
+            $raw=$download?$download($query,$endpoint):world_shop_download($query,$endpoint,'POST',$until);
             if(!is_string($raw)||strlen($raw)>5000000)continue;
             $parsed=json_decode($raw,true,32,JSON_THROW_ON_ERROR);$allocate=true;$data=world_shop_result($parsed,$in,$identity);
-            file_put_contents($sourcePath,$endpoint,LOCK_EX);break;
+            if($endpoint!==$regional)file_put_contents($sourcePath,$endpoint,LOCK_EX);
+            break;
           }catch(Throwable $e){$reason=$e->getMessage();$diagnostics[]=['source'=>parse_url($endpoint,PHP_URL_HOST),'reason'=>preg_match('/\A(timeout|tls|connection|source_memory|source_query|response_too_large|http_[0-9]{3})\z/',$reason)?$reason:'invalid_response'];}
         }
         if($data===null)throw new WorldShopSourceFailure($diagnostics);
